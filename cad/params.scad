@@ -1,0 +1,125 @@
+// ============================================================================
+// Instant Double Tanto — Marten-Reference Sleek Curved Short Tanto Prototype
+// Matched to user reference photo:
+//   - Sleek curved-silhouette Japanese Short Tanto blade (stepped ricasso,
+//     long straight spine-side guide fuller, sweeping curved edge & spine,
+//     diagonal Tanto Kissaki — safe blunt trainer edge & rounded nose)
+//   - Slim rounded-oval Tsuka handle (96 x 28 x 16.8 mm) with twin compact
+//     front guard ears + rounded pommel (ideal with slicer Fuzzy Skin!)
+//   - Adapted for M2x2x3 heat-set inserts, M2x5 flat-head screws, and
+//     M1.4x6 self-tapping screws (zero supports, identical twin pair!)
+// ============================================================================
+
+$fn = 48;
+
+// --- Printer Tolerances (tune for your FDM printer) ---
+TOL_SLIDE   = 0.30; // Sliding clearance per side (blade in channel)
+TOL_FIT     = 0.20; // Snug assembly clearance (pins, pockets)
+TOL_LOCK    = 0.35; // Rocker lock tooth / window clearance
+
+// --- Slim Rounded-Oval Tanto Handle Dimensions (Matches Reference Photo!) ---
+L_H         = 96.0; // Handle length (closed baton = 192 mm; ratio 3.43:1)
+H_W         = 28.0; // Slim grip height (y in [-14.0, +14.0]; flares to ±17.6 at guard ears)
+T_SEPT      = 3.4;  // Central septum thickness (z in [-1.7, +1.7])
+T_CHAN      = 3.7;  // Internal channel depth (each side)
+T_WALL      = 3.0;  // Outer rounded shell thickness (each side)
+H_T         = T_SEPT + 2*T_CHAN + 2*T_WALL; // 16.8 mm slim oval thickness
+CHAMFER_H   = 2.6;  // Multi-tier elliptical oval rounding on handle exterior
+
+// Z-layer boundaries
+Z_SEPT_P    =  T_SEPT / 2;              // +1.7
+Z_SEPT_N    = -T_SEPT / 2;              // -1.7
+Z_CHAN_P    =  Z_SEPT_P + T_CHAN;       // +5.4
+Z_CHAN_N    =  Z_SEPT_N - T_CHAN;       // -5.4
+Z_OUTER_P   =  Z_CHAN_P + T_WALL;       // +8.4
+Z_OUTER_N   =  Z_CHAN_N - T_WALL;       // -8.4
+
+// --- Sleek Curved-Look Blunt Trainer Tanto Blade ---
+L_B         = 148.0; // Total blade length (exposes 120 mm = 1.25x handle length!)
+B_W         = 15.6;  // Straight channel sliding envelope (y in [-7.8, +7.8])
+B_T         = 3.1;   // Blade thickness (0.30 mm clearance per side in 3.7 mm channel)
+TANG_L      = 12.0;  // Rear T-lug length (x_local in [0, 12])
+TANG_W      = 19.2;  // Rear T-lug width (y in [-9.6, +9.6], 1.8 mm stop shoulders)
+
+// --- Kinematic Stroke & Stops ---
+X_OWN_REAR  = -83.0; // Rear wall of own channel (13 mm solid pommel for rear M2 inserts!)
+X_REAR_CL   = -82.0; // Blade A rear tang X when fully closed
+S_TRAVEL    = 54.0;  // Sliding extension stroke
+X_REAR_OP   = X_REAR_CL + S_TRAVEL; // -28.0 mm (28 mm tang support when open)
+X_TIP_CL    = X_REAR_CL + L_B;      // +66.0 mm (tip depth inside opposing handle)
+X_TIP_OP    = X_REAR_OP + L_B;      // +120.0 mm (120 mm exposed blade on 96 mm handle!)
+X_STOP_FWD  = X_REAR_OP + TANG_L + 0.2; // -15.8 mm (hard forward stop for T-lugs)
+X_COMP_END  = -(X_TIP_CL + 0.5);        // -66.5 mm (companion sheath end-stop wall)
+
+// --- Rocker Lock Geometry (Mutual Unlocking Seesaw) ---
+X_PIVOT     = -32.0; // Pivot X coordinate
+PIN_DIA     = 1.75;  // Standard 1.75 mm filament pin (or 2.0 mm steel pin)
+PIN_BORE    = 2.15;  // Bore diameter in rocker and septum bearings
+PIN_LEN     = 22.0;  // Pin length (y in [-11.0, +11.0], clamped at ±10.1..±11.2)
+
+LOCK_H      = 5.2;   // Rocker body height along Y (y in [-2.6, +2.6])
+LOCK_ANG    = 12.5;  // Rocker rotation angle from Unlocked (0 deg) to Locked (+12.5 deg)
+
+// Blade tang lock window (in blade local coords from rear edge x_local = 0)
+// At X_REAR_OP = -28.0, window spans handle X = [-23.8, -16.2]
+WIN_X0      = 4.2;
+WIN_X1      = 11.8;  // 7.6 mm long window
+WIN_H       = 6.0;   // Window height along Y (y in [-3.0, +3.0])
+
+// Lock tooth (front arm of rocker, engages +Z blade channel)
+X_TOOTH_0   = -22.7;
+X_TOOTH_1   = -17.6; // 5.1 mm long tooth (generous swing clearance in 7.6 mm window)
+
+// Unlock cam (rear arm of rocker, protrudes into -Z companion channel)
+X_CAM_0     = -44.5;
+X_CAM_1     = -38.5;
+
+// Rocker spring anchor inside septum (behind Companion End-Stop -66.5)
+X_SPR_ANCH  = -76.0;
+SPR_BEAM_T  = 1.30;  // Compliant leaf spring thickness (flexes in printer XY!)
+
+// --- Pull-Out Coupling Detent (Compliant Spring in Companion Channel, +Y Spine) ---
+DET_BLADE_X = 132.0; // 16 mm behind tip -> handle x = -50.0 when closed
+X_DET_COMP  = -(X_TIP_CL - (L_B - DET_BLADE_X)); // -50.0 mm
+DET_DEPTH   = 1.30;  // Detent engagement depth into blade spine notch
+
+// --- Closed-State Retention Detent (Light Bump on Own Channel Bottom T-Lug Track) ---
+X_DET_CLOSE  = X_REAR_CL + 6.0; // -76.0 mm (engages dimple at x_local = 6.0)
+CL_DET_DEPTH = 0.60;            // Gentle retention (~1.8 N)
+
+// --- Fastener Hardware (Matches Reference Photo's 3-Point Guard-Ear + Pommel Layout!) ---
+// 1. Primary Fasteners: 6x M2x5 flat-head screws + 6x M2x2x3 heat-set inserts per knife
+//    - Own Side (+Z): 2x Front Guard Ears + 1x Rear Pommel Center (EXACT photo layout!)
+//    - Comp Side (-Z): 2x Front-Neck Shoulders + 1x Rear-Mid Pommel Center (staggered!)
+M2_OWN_POS = [
+    [ -4.2,  13.6],  // Front-top guard ear
+    [ -4.2, -13.6],  // Front-bottom guard ear
+    [-91.8,   0.0]   // Rear pommel center
+];
+M2_COMP_POS = [
+    [-11.0,  11.2],  // Front-mid top (ahead of T-lug stop -15.8)
+    [-11.0, -11.2],  // Front-mid bottom
+    [-86.2,   0.0]   // Rear-mid pommel center (staggered 5.6 mm ahead of -91.8)
+];
+M2_INSERT_D  = 2.75; // Heat-set hole in septum for M2x2x3 (OD 3.0 mm) brass insert
+M2_CLEAR_D   = 2.25; // Clearance bore in shell flange
+M2_HEAD_D    = 4.40; // Recessed pocket & 90-deg countersink top diameter
+M2_FLANGE_T  = 2.50; // Shell flange thickness (z = ±1.7 to ±4.2) -> 2.5 mm into 3.4 mm septum!
+
+// 2. Secondary Mid-Rail Anti-Flex Fasteners: 4x M1.4x6 self-tapping screws per knife
+M14_OWN_POS = [
+    [-24.5,  11.9],  // Mid-top rail clamp (flanking stop & pivot)
+    [-24.5, -11.9]   // Mid-bottom rail clamp
+];
+M14_COMP_POS = [
+    [-75.5,  11.9],  // Clamps pull-out flexure root tightly to septum
+    [-52.0, -11.9]   // Mid-bottom rail clamp
+];
+M14_PILOT_D  = 1.20; // Self-tapping pilot bore in septum
+M14_CLEAR_D  = 1.65; // Clearance bore in shell flange
+M14_HEAD_D   = 3.10; // Recessed pocket diameter
+M14_FLANGE_T = 2.90; // Shell flange thickness (z = ±1.7 to ±4.6) -> 3.1 mm into 3.4 mm septum!
+
+// --- Front Mating Alignment Lugs / Sockets ---
+ALIGN_Y     = 10.6;
+ALIGN_PIN_D = 2.6;

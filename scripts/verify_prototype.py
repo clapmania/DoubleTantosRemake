@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""
+Verify watertightness, bounding boxes, single-component integrity, 3D clearances,
+and M2/M1.4 fastener margins for the Marten-Reference Curved Short Tanto prototype.
+"""
+import os
+import sys
+import numpy as np
+import trimesh
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+STL_DIR = "/home/antigravity/instant-double-tanto/stl"
+OUT_DIR = "/home/antigravity/instant-double-tanto/verification"
+os.makedirs(OUT_DIR, exist_ok=True)
+
+PARTS = [
+    "blade_trainer",
+    "handle_shell_own",
+    "handle_septum",
+    "handle_shell_comp",
+    "rocker_lock",
+    "print_plate_1x",
+]
+
+print("=" * 72)
+print("1. STL MESH QUALITY & PRINT-BED AUDIT")
+print("=" * 72)
+
+meshes = {}
+all_ok = True
+for name in PARTS:
+    path = os.path.join(STL_DIR, f"{name}.stl")
+    if not os.path.exists(path):
+        print(f"  [FAIL] Missing: {path}")
+        all_ok = False
+        continue
+    m = trimesh.load(path, force="mesh")
+    meshes[name] = m
+    bounds = m.bounds
+    ext = m.extents
+    bodies = m.split(only_watertight=False)
+    expected_bodies = 5 if name == "print_plate_1x" else 1
+    wt = m.is_watertight
+    wd = m.is_winding_consistent
+    z0_ok = abs(bounds[0][2]) < 0.05
+    body_ok = len(bodies) == expected_bodies
+    status = "PASS" if (wt and wd and z0_ok and body_ok) else "WARN/FAIL"
+    if status != "PASS":
+        all_ok = False
+    print(
+        f"  [{status:9s}] {name:18s} | {ext[0]:6.2f} x {ext[1]:5.2f} x {ext[2]:5.2f} mm "
+        f"| minZ={bounds[0][2]:+.3f} | bodies={len(bodies)}/{expected_bodies} "
+        f"| watertight={wt} | vol={m.volume/1000:.2f} cm3"
+    )
+
+if "print_plate_1x" in meshes:
+    vol_1x = meshes["print_plate_1x"].volume / 1000.0
+    mass_2x_est = vol_1x * 2 * 1.24 * 0.55
+    plate_ext = meshes["print_plate_1x"].extents
+    print(f"\n  Estimated PLA/PETG mass (pair of 2 knives, 4 walls / 25% gyroid): ~{mass_2x_est:.0f} g")
+    print(f"  Single-knife print plate footprint: {plate_ext[0]:.1f} x {plate_ext[1]:.1f} mm (fits 180x180 mini bed: {plate_ext[0] <= 178 and plate_ext[1] <= 178})")
+
+print("\n" + "=" * 72)
+print("2. EXACT COORDINATE & INTERFERENCE CROSS-SECTION VERIFICATION")
+print("=" * 72)
+
+L_H = 96.0
+Z_OUTER_P = 8.4
+Z_SEPT_N = -1.7
+Z_OUTER_N = -8.4
+B_T = 3.1
+LOCK_H = 5.2
+X_PIVOT = -32.0
+X_REAR_CL = -82.0
+S_TRAVEL = 54.0
+Z_BLADE_A = 1.7 + 3.7 / 2.0  # +3.55 mm
+
+def inv_tf(mesh, mat):
+    m = mesh.copy()
+    m.apply_transform(mat)
+    return m
+
+T_own = trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]) @ trimesh.transformations.translation_matrix([-L_H, 0, -Z_OUTER_P])
+T_sept = trimesh.transformations.translation_matrix([-L_H, 0, Z_SEPT_N])
+T_comp = trimesh.transformations.translation_matrix([-L_H, 0, Z_OUTER_N])
+T_blade_local = trimesh.transformations.translation_matrix([0, 0, -B_T / 2.0])
+T_rocker = np.array([
+    [1, 0, 0, -48.0 + X_PIVOT],
+    [0, 0, 1, -LOCK_H / 2.0],
+    [0, 1, 0, -5.0],
+    [0, 0, 0, 1.0],
+])
+
+m_own = inv_tf(meshes["handle_shell_own"], T_own)
+m_sept = inv_tf(meshes["handle_septum"], T_sept)
+m_comp = inv_tf(meshes["handle_shell_comp"], T_comp)
+m_blade0 = inv_tf(meshes["blade_trainer"], T_blade_local)
+m_rocker_locked = inv_tf(meshes["rocker_lock"], T_rocker)
+
+T_piv_to_0 = trimesh.transformations.translation_matrix([-X_PIVOT, 0, 0])
+T_piv_back = trimesh.transformations.translation_matrix([X_PIVOT, 0, 0])
+T_unlock = T_piv_back @ trimesh.transformations.rotation_matrix(np.radians(+12.5), [0, 1, 0]) @ T_piv_to_0
+m_rocker_rigid_only = m_rocker_locked.slice_plane(plane_origin=[-44.6, 0, 0], plane_normal=[1, 0, 0], cap=True)
+m_rocker_unlocked = inv_tf(m_rocker_rigid_only, T_unlock)
+
+print("  Restored Handle Coordinate Bounds Check:")
+for lbl, m in [
+    ("handle_shell_own ", m_own),
+    ("handle_septum    ", m_sept),
+    ("handle_shell_comp", m_comp),
+    ("rocker (locked)  ", m_rocker_locked),
+    ("rocker (unlocked)", m_rocker_unlocked),
+]:
+    b = m.bounds
+    print(f"    {lbl}: X=[{b[0][0]:6.2f}, {b[1][0]:6.2f}]  Y=[{b[0][1]:6.2f}, {b[1][1]:6.2f}]  Z=[{b[0][2]:6.2f}, {b[1][2]:6.2f}]")
+
+def plot_section(ax, mesh, plane_origin, plane_normal, axis_map, color, alpha=0.45, lw=1.2, label=None):
+    sec = mesh.section(plane_origin=plane_origin, plane_normal=plane_normal)
+    if sec is None:
+        return
+    first = True
+    for entity in sec.discrete:
+        xs = entity[:, axis_map[0]]
+        ys = entity[:, axis_map[1]]
+        ax.fill(xs, ys, color=color, alpha=alpha, edgecolor=color, linewidth=lw, label=label if first else None)
+        first = False
+
+def blade_A(ext):
+    return inv_tf(m_blade0, trimesh.transformations.translation_matrix([X_REAR_CL + ext, 0, Z_BLADE_A]))
+
+def rotate_Y_180_translate(mesh, dx):
+    T = trimesh.transformations.translation_matrix([dx, 0, 0]) @ trimesh.transformations.rotation_matrix(np.pi, [0, 1, 0])
+    return inv_tf(mesh, T)
+
+fig, axes = plt.subplots(5, 1, figsize=(13, 17.5), dpi=140)
+fig.patch.set_facecolor("#0f172a")
+
+for ax in axes:
+    ax.set_facecolor("#1e293b")
+    ax.tick_params(colors="#cbd5e1", labelsize=9)
+    for sp in ax.spines.values():
+        sp.set_color("#475569")
+    ax.grid(True, color="#334155", linewidth=0.5, linestyle="--", alpha=0.6)
+    ax.set_aspect("equal")
+
+# Panel 1: X-Z plane (Y = 0), CLOSED (d = 0)
+ax = axes[0]
+ax.set_title("1. X-Z Cutaway (Y = 0) — CLOSED (d = 0 mm): Curved Short Tantos Hidden, Rockers Held UNLOCKED", color="#f8fafc", fontsize=11, fontweight="bold")
+bA_cl = blade_A(0.0)
+bB_cl = rotate_Y_180_translate(bA_cl, 0.0)
+plot_section(ax, m_own,  [0,0,0], [0,1,0], (0,2), "#64748b", 0.55, 1.0, "Handle A")
+plot_section(ax, m_sept, [0,0,0], [0,1,0], (0,2), "#94a3b8", 0.65, 1.0)
+plot_section(ax, m_comp, [0,0,0], [0,1,0], (0,2), "#475569", 0.55, 1.0)
+plot_section(ax, rotate_Y_180_translate(m_own, 0),  [0,0,0], [0,1,0], (0,2), "#3b82f6", 0.25, 0.8, "Handle B")
+plot_section(ax, rotate_Y_180_translate(m_sept, 0), [0,0,0], [0,1,0], (0,2), "#60a5fa", 0.30, 0.8)
+plot_section(ax, rotate_Y_180_translate(m_comp, 0), [0,0,0], [0,1,0], (0,2), "#2563eb", 0.25, 0.8)
+plot_section(ax, bA_cl, [0,0,0], [0,1,0], (0,2), "#38bdf8", 0.75, 1.2, "Blade A (+Z)")
+plot_section(ax, bB_cl, [0,0,0], [0,1,0], (0,2), "#a78bfa", 0.75, 1.2, "Blade B (-Z)")
+plot_section(ax, m_rocker_unlocked, [0,0,0], [0,1,0], (0,2), "#f59e0b", 0.90, 1.3, "Rocker Lock (Unlocked)")
+plot_section(ax, rotate_Y_180_translate(m_rocker_unlocked, 0), [0,0,0], [0,1,0], (0,2), "#fbbf24", 0.90, 1.3)
+ax.set_xlim(-100, 100)
+ax.set_ylim(-11, 11)
+ax.set_xlabel("X (mm)", color="#cbd5e1")
+ax.set_ylabel("Z (mm)", color="#cbd5e1")
+ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f0", ncol=5)
+
+# Panel 2: X-Z plane (Y = 0), OPEN & LOCKED (ext = 54 mm)
+ax = axes[1]
+ax.set_title("2. X-Z Cutaway (Y = 0) — OPEN & LOCKED (ext = 54 mm): Lock Tooth Engaged in Tang Window (120 mm Exposed)", color="#f8fafc", fontsize=11, fontweight="bold")
+bA_op = blade_A(S_TRAVEL)
+plot_section(ax, m_own,  [0,0,0], [0,1,0], (0,2), "#64748b", 0.55, 1.0, "Handle A Shells")
+plot_section(ax, m_sept, [0,0,0], [0,1,0], (0,2), "#94a3b8", 0.65, 1.0, "Septum")
+plot_section(ax, m_comp, [0,0,0], [0,1,0], (0,2), "#475569", 0.55, 1.0)
+plot_section(ax, bA_op,  [0,0,0], [0,1,0], (0,2), "#38bdf8", 0.75, 1.2, "Blade A (120 mm Exposed)")
+plot_section(ax, m_rocker_locked, [0,0,0], [0,1,0], (0,2), "#22c55e", 0.90, 1.4, "Rocker Lock (LOCKED +12.5°)")
+ax.set_xlim(-100, 126)
+ax.set_ylim(-11, 11)
+ax.set_xlabel("X (mm)", color="#cbd5e1")
+ax.set_ylabel("Z (mm)", color="#cbd5e1")
+ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f0", ncol=4)
+
+# Panel 3: X-Y plane (Z = -3.55, Companion Channel), CLOSED
+ax = axes[2]
+ax.set_title("3. X-Y Cutaway (Z = -3.55 mm, Companion Channel) — Curved Short Tanto Seated & Pull-Out Detent Engaged", color="#f8fafc", fontsize=11, fontweight="bold")
+plot_section(ax, m_comp, [0,0,-3.55], [0,0,1], (0,1), "#475569", 0.65, 1.0, "Companion Shell & Flexure Spring")
+plot_section(ax, bB_cl,  [0,0,-3.55], [0,0,1], (0,1), "#a78bfa", 0.75, 1.2, "Curved Blade B (Inside Sheath)")
+ax.set_xlim(-100, 25)
+ax.set_ylim(-20, 20)
+ax.set_xlabel("X (mm)", color="#cbd5e1")
+ax.set_ylabel("Y (mm)", color="#cbd5e1")
+ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f0", ncol=2)
+
+# Panel 4: X-Y plane (Z = +3.55, Own Blade Channel), OPEN
+ax = axes[3]
+ax.set_title("4. X-Y Cutaway (Z = +3.55 mm, Own Channel) — Curved Short Tanto Deployed (Stepped Ricasso + Diagonal Kissaki)", color="#f8fafc", fontsize=11, fontweight="bold")
+plot_section(ax, m_own,  [0,0,+3.55], [0,0,1], (0,1), "#64748b", 0.65, 1.0, "Own Shell (Guard Ears + Closed Flexure)")
+plot_section(ax, bA_op,  [0,0,+3.55], [0,0,1], (0,1), "#38bdf8", 0.75, 1.2, "Curved Blade A (120 mm Exposed)")
+ax.set_xlim(-100, 126)
+ax.set_ylim(-20, 20)
+ax.set_xlabel("X (mm)", color="#cbd5e1")
+ax.set_ylabel("Y (mm)", color="#cbd5e1")
+ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f0", ncol=2)
+
+# Panel 5: X-Y plane (Z = 0.0, Central Septum) — Fastener Map
+ax = axes[4]
+ax.set_title("5. X-Y Cutaway (Z = 0.0 mm, Central Septum) — 6× M2×2×3 Heat-Set Inserts (3+3 Staggered) + 4× M1.4×6 Pilots", color="#f8fafc", fontsize=11, fontweight="bold")
+plot_section(ax, m_sept, [0,0,0.0], [0,0,1], (0,1), "#94a3b8", 0.65, 1.0, "Central Septum Plate")
+m2_own = [(-4.2, 13.6), (-4.2, -13.6), (-91.8, 0.0)]
+m2_comp = [(-11.0, 11.2), (-11.0, -11.2), (-86.2, 0.0)]
+m14_all = [(-24.5, 11.9), (-24.5, -11.9), (-75.5, 11.9), (-52.0, -11.9)]
+for x, y in m2_own:
+    ax.plot(x, y, "o", color="#38bdf8", markersize=7, fillstyle="none", markeredgewidth=1.8)
+for x, y in m2_comp:
+    ax.plot(x, y, "o", color="#a78bfa", markersize=7, fillstyle="none", markeredgewidth=1.8)
+for x, y in m14_all:
+    ax.plot(x, y, "s", color="#f59e0b", markersize=6, fillstyle="none", markeredgewidth=1.6)
+ax.plot([], [], "o", color="#38bdf8", fillstyle="none", markeredgewidth=1.8, label="M2×2×3 Insert (+Z Guard Ears + Pommel, ×3)")
+ax.plot([], [], "o", color="#a78bfa", fillstyle="none", markeredgewidth=1.8, label="M2×2×3 Insert (-Z Comp Side Staggered, ×3)")
+ax.plot([], [], "s", color="#f59e0b", fillstyle="none", markeredgewidth=1.6, label="M1.4×6 Self-Tapping Pilot (×4)")
+ax.set_xlim(-100, 10)
+ax.set_ylim(-20, 20)
+ax.set_xlabel("X (mm)", color="#cbd5e1")
+ax.set_ylabel("Y (mm)", color="#cbd5e1")
+ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f0", ncol=2)
+
+plt.tight_layout()
+out_img = os.path.join(OUT_DIR, "engineering_cutaways.png")
+plt.savefig(out_img, dpi=150, facecolor=fig.get_facecolor())
+print(f"\n  Saved engineering cutaway verification plot -> {out_img}")
+
+print("\n" + "=" * 72)
+print("3. 3D INTERFERENCE / CLEARANCE CHECKS (trimesh.collision)")
+print("=" * 72)
+
+def check_pair(label, m1, m2, expect_collision=False):
+    pts, _ = trimesh.sample.sample_surface(m1, 4000)
+    inside = m2.contains(pts)
+    n_in = int(np.sum(inside))
+    ok = (n_in > 0) if expect_collision else (n_in == 0)
+    status = "PASS" if ok else "FAIL"
+    print(f"  [{status}] {label:55s} | penetrating_pts={n_in:4d} (expected {'YES' if expect_collision else 'NO'})")
+    return ok
+
+checks = []
+checks.append(check_pair("Closed: Blade A vs Handle A Own Shell", bA_cl, m_own, expect_collision=False))
+checks.append(check_pair("Closed: Blade A vs Handle A Septum", bA_cl, m_sept, expect_collision=False))
+checks.append(check_pair("Closed: Blade A vs Handle B Comp Shell (detent engaged)", bA_cl, rotate_Y_180_translate(m_comp, 0), expect_collision=False))
+checks.append(check_pair("Closed: Blade B vs Handle A Comp Shell", bB_cl, m_comp, expect_collision=False))
+checks.append(check_pair("Closed: Blade A vs Blade B (zero cross-channel contact)", bA_cl, bB_cl, expect_collision=False))
+checks.append(check_pair("Closed: Unlocked Rocker vs Blade A (free slide)", m_rocker_unlocked, bA_cl, expect_collision=False))
+checks.append(check_pair("Mid-Slide (ext=27): Blade A vs Handle A Own Shell", blade_A(27.0), m_own, expect_collision=False))
+checks.append(check_pair("Open (ext=54): Blade A vs Handle A Own Shell", bA_op, m_own, expect_collision=False))
+checks.append(check_pair("Open (ext=54): Locked Rocker Tooth vs Blade A (in window!)", m_rocker_locked, bA_op, expect_collision=False))
+
+print("\n" + "=" * 72)
+print("4. FASTENER SPACING AUDIT (6x M2x2x3 + 6x M2x5 + 4x M1.4x6)")
+print("=" * 72)
+all_holes = [(p, 2.75) for p in m2_own + m2_comp] + [(p, 1.20) for p in m14_all]
+min_wall = 999.0
+for i in range(len(all_holes)):
+    for j in range(i + 1, len(all_holes)):
+        (x1, y1), d1 = all_holes[i]
+        (x2, y2), d2 = all_holes[j]
+        wall = np.hypot(x1 - x2, y1 - y2) - (d1 + d2) / 2.0
+        min_wall = min(min_wall, wall)
+fastener_ok = min_wall >= 2.0
+print(f"  [{'PASS' if fastener_ok else 'FAIL'}] Min septum solid wall between any two fastener bores: {min_wall:.2f} mm (>= 2.0 mm)")
+checks.append(fastener_ok)
+
+print("\nOverall verification:", "ALL PASSED!" if (all_ok and all(checks)) else "ISSUES DETECTED — REVIEW ABOVE!")
+sys.exit(0 if (all_ok and all(checks)) else 1)

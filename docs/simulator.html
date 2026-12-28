@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Instant Double Tanto — Interactive 3D Cutaway &amp; Kinematic Simulator</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    canvas { touch-action: none; user-select: none; }
+    input[type="range"] { cursor: pointer; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto p-3 sm:p-5 space-y-4">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-[var(--foreground)]">
+          Instant Double Tanto — Reference-Matched Curved Short Tanto
+        </h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          Curved blunt Short Tanto (148 mm blade / 96 mm slim oval hilt / 120 mm exposed) · M2×2×3 inserts + M2×5 flat-head + M1.4×6 self-tapping
+        </p>
+      </div>
+      <div id="phaseBadge" class="px-2.5 py-1 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--card)]">
+        CLOSED — Detents Engaged, Locks Open
+      </div>
+    </header>
+
+    <!-- Controls Bar -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <button id="btnPlay" class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+          ▶ Play Cycle
+        </button>
+        <button id="btnClosed" class="px-2.5 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition">
+          Closed (0 mm)
+        </button>
+        <button id="btnStop" class="px-2.5 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition">
+          Forward Stop (54 mm)
+        </button>
+        <button id="btnSnap" class="px-2.5 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition">
+          Lock Snap (82 mm)
+        </button>
+        <button id="btnOpen" class="px-2.5 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition">
+          Deployed (132 mm)
+        </button>
+
+        <div class="flex flex-wrap items-center gap-3 ml-auto text-xs">
+          <label class="flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="chkCutaway" type="checkbox" class="accent-[var(--primary)]" />
+            <span>X-Ray Cutaway</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="chkExplode" type="checkbox" class="accent-[var(--primary)]" />
+            <span>Exploded Assembly</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Pull Distance Scrubber -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-[var(--muted-foreground)] font-medium">Handle Separation (Pull Stroke)</span>
+          <span id="readoutPull" class="font-mono tabular-nums font-semibold">d = 0.0 mm · Ext = 0.0 / 54.0 mm · Rocker = UNLOCKED (0.0°)</span>
+        </div>
+        <input id="sliderPull" type="range" min="0" max="140" step="0.5" value="132" class="w-full accent-[var(--primary)]" />
+        <div class="grid grid-cols-4 text-xs text-[var(--muted-foreground)] font-mono">
+          <span>0 mm: Closed</span>
+          <span class="text-center">54 mm: T-Lug Stop</span>
+          <span class="text-center">81.5 mm: Lock Clicks</span>
+          <span class="text-right">120+ mm: Free Pair</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main 3D Viewport + Phase Diagnostics -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col">
+        <div class="flex items-center justify-between mb-2 text-xs">
+          <span class="font-semibold">Interactive 3D Mechanical Assembly (Drag to Orbit · Scroll to Zoom)</span>
+          <button id="btnResetCam" class="text-[var(--link)] hover:underline">Reset View</button>
+        </div>
+        <div class="relative w-full h-[320px] sm:h-[360px] rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--background)]">
+          <canvas id="canvas3d" class="w-full h-full block"></canvas>
+        </div>
+        <div class="flex flex-wrap gap-3 mt-2 text-xs text-[var(--muted-foreground)]">
+          <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#38bdf8"></i>Blade A (+Z)</span>
+          <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#a78bfa"></i>Blade B (-Z)</span>
+          <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#f59e0b"></i>Rocker Lock</span>
+          <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#64748b"></i>Handle Shells / Septum</span>
+        </div>
+      </div>
+
+      <!-- Live Telemetry & Mechanical Step Card -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 flex flex-col justify-between space-y-3 text-xs">
+        <div class="space-y-3">
+          <h2 class="text-sm font-semibold">Live Kinematic State</h2>
+          <div class="grid grid-cols-2 gap-2 font-mono">
+            <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+              <div class="text-[var(--muted-foreground)]">Blade Extension</div>
+              <div id="statExt" class="text-sm font-semibold mt-0.5">0.0 mm</div>
+            </div>
+            <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+              <div class="text-[var(--muted-foreground)]">Exposed Blade</div>
+              <div id="statExp" class="text-sm font-semibold mt-0.5">55.0 mm (hidden)</div>
+            </div>
+            <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+              <div class="text-[var(--muted-foreground)]">Rocker Lock A</div>
+              <div id="statLock" class="text-sm font-semibold mt-0.5">UNLOCKED</div>
+            </div>
+            <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+              <div class="text-[var(--muted-foreground)]">Pull-Out Detent</div>
+              <div id="statDetent" class="text-sm font-semibold mt-0.5">ENGAGED (~7.5 N)</div>
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-1">
+            <div class="font-semibold text-[var(--foreground)]">What Is Happening Now:</div>
+            <p id="phaseExplain" class="text-[var(--muted-foreground)] leading-relaxed"></p>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-[var(--border)] space-y-1 text-[var(--muted-foreground)]">
+          <div class="font-semibold text-[var(--foreground)]">Force Hierarchy (Zero-Jam Rule)</div>
+          <div class="flex justify-between"><span>1. Free slide friction</span><span class="font-mono">~0.8 N</span></div>
+          <div class="flex justify-between"><span>2. Closed-state tang detent</span><span class="font-mono">~1.8 N</span></div>
+          <div class="flex justify-between"><span>3. Pull-out spine detent (50°)</span><span class="font-mono text-[var(--warning)]">~7.5 N</span></div>
+          <div class="flex justify-between"><span>4. T-lug hard forward stop</span><span class="font-mono text-[var(--success)]">&gt;150 N</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Synchronized 2D Engineering Cutaways -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="flex items-center justify-between mb-2 text-xs">
+          <span class="font-semibold">Top Cutaway (X–Z Plane, Y = 0) — Mutual Rocker Lock</span>
+          <span class="font-mono text-[var(--muted-foreground)]">Sep = 3.6 mm · Ch = 4.0 mm</span>
+        </div>
+        <div class="w-full h-[210px] rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--background)]">
+          <canvas id="canvasXZ" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="flex items-center justify-between mb-2 text-xs">
+          <span class="font-semibold">Side Cutaway (X–Y Plane) — Pull-Out Detent &amp; T-Lug Stop</span>
+          <span class="font-mono text-[var(--muted-foreground)]">Handle A Frame</span>
+        </div>
+        <div class="w-full h-[210px] rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--background)]">
+          <canvas id="canvasXY" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // Exact CAD Parameters (1:1 mirror of cad/params.scad)
+    // =========================================================================
+    const P = {
+      L_H: 96.0,
+      H_W: 28.0,
+      T_SEPT: 3.4,
+      T_CHAN: 3.7,
+      T_WALL: 3.0,
+      H_T: 16.8,
+      Z_SEPT_P: 1.7,
+      Z_SEPT_N: -1.7,
+      Z_CHAN_P: 5.4,
+      Z_CHAN_N: -5.4,
+      Z_OUTER_P: 8.4,
+      Z_OUTER_N: -8.4,
+      L_B: 148.0,
+      B_W: 15.6,
+      B_T: 3.1,
+      TANG_L: 12.0,
+      TANG_W: 19.2,
+      X_OWN_REAR: -83.0,
+      X_REAR_CL: -82.0,
+      S_TRAVEL: 54.0,
+      X_REAR_OP: -28.0,
+      X_TIP_CL: 66.0,
+      X_TIP_OP: 120.0,
+      X_STOP_FWD: -15.8,
+      X_COMP_END: -66.5,
+      X_PIVOT: -32.0,
+      LOCK_ANG: 12.5,
+      X_TOOTH_0: -22.7,
+      X_TOOTH_1: -17.6,
+      X_CAM_0: -44.5,
+      X_CAM_1: -38.5,
+      X_SPR_ANCH: -76.0,
+      WIN_X0: 4.2,
+      WIN_X1: 11.8,
+      WIN_H: 6.0,
+      DET_BLADE_X: 132.0,
+      X_DET_COMP: -50.0,
+      DET_DEPTH: 1.30,
+      X_DET_CLOSE: -76.0,
+    };
+
+    // State — start deployed (132 mm) & solid exterior so user immediately sees the Curved Short Tanto!
+    let pullD = 132.0;
+    let playing = false;
+    let playDir = -1;
+    let cutaway = false;
+    let exploded = false;
+    let explodeT = 0.0;
+
+    // 3D Orbit Camera
+    let camYaw = -0.35;
+    let camPitch = 0.30;
+    let camZoom = 1.05;
+    let dragging = false;
+    let lastX = 0, lastY = 0;
+
+    // DOM refs
+    const c3d = document.getElementById("canvas3d");
+    const cXZ = document.getElementById("canvasXZ");
+    const cXY = document.getElementById("canvasXY");
+    const sliderPull = document.getElementById("sliderPull");
+    const readoutPull = document.getElementById("readoutPull");
+    const phaseBadge = document.getElementById("phaseBadge");
+    const phaseExplain = document.getElementById("phaseExplain");
+    const statExt = document.getElementById("statExt");
+    const statExp = document.getElementById("statExp");
+    const statLock = document.getElementById("statLock");
+    const statDetent = document.getElementById("statDetent");
+    const btnPlay = document.getElementById("btnPlay");
+
+    // Theme-aware palette helper
+    function getPalette() {
+      const s = getComputedStyle(document.documentElement);
+      const isLight = document.documentElement.classList.contains("light");
+      return {
+        bg: s.getPropertyValue("--background").trim() || (isLight ? "#ffffff" : "#0f172a"),
+        card: s.getPropertyValue("--card").trim() || (isLight ? "#f8fafc" : "#1e293b"),
+        fg: s.getPropertyValue("--foreground").trim() || (isLight ? "#0f172a" : "#f8fafc"),
+        muted: s.getPropertyValue("--muted-foreground").trim() || (isLight ? "#64748b" : "#94a3b8"),
+        border: s.getPropertyValue("--border").trim() || (isLight ? "#cbd5e1" : "#334155"),
+        grid: isLight ? "rgba(100,116,139,0.18)" : "rgba(148,163,184,0.16)",
+        shellA: isLight ? "#334155" : "#475569",
+        shellB: isLight ? "#2563eb" : "#3b82f6",
+        septum: isLight ? "#94a3b8" : "#94a3b8",
+        bladeA: "#0ea5e9",
+        bladeB: "#8b5cf6",
+        rockerUnlocked: "#f59e0b",
+        rockerLocked: "#22c55e",
+        spring: "#ec4899",
+        isLight,
+      };
+    }
+
+    // =========================================================================
+    // Exact Kinematic Model (mirrors OpenSCAD & physics proof)
+    // =========================================================================
+    function computeKinematics(d) {
+      const ext = Math.min(d, P.S_TRAVEL);
+      const xA_rear = P.X_REAR_CL + ext;
+      const xA_tip = xA_rear + P.L_B;
+      const xB_tip = d - xA_tip;
+      const xB_rear = d - xA_rear;
+
+      let lockAng = 0.0;
+      if (xB_tip > P.X_CAM_0) {
+        const t = Math.min(1, Math.max(0, (xB_tip - P.X_CAM_0) / (P.X_CAM_1 - P.X_CAM_0)));
+        lockAng = t * P.LOCK_ANG;
+      }
+      const isLocked = lockAng >= P.LOCK_ANG - 0.1;
+
+      const xB_notch = xB_tip + (P.L_B - P.DET_BLADE_X);
+      let detentFlex = 0.0;
+      let detentEngaged = false;
+      if (xB_tip < P.X_DET_COMP && xB_rear > P.X_DET_COMP) {
+        const distToNotch = Math.abs(xB_notch - P.X_DET_COMP);
+        if (distToNotch < 1.2) {
+          detentEngaged = true;
+          detentFlex = 0.0;
+        } else if (distToNotch < 4.0) {
+          detentFlex = P.DET_DEPTH * ((distToNotch - 1.2) / 2.8);
+        } else {
+          detentFlex = P.DET_DEPTH;
+        }
+      }
+
+      const snapD = P.S_TRAVEL + (P.X_TIP_CL + P.X_CAM_1); // 54 + (66 - 38.5) = 81.5 mm
+      let phaseTitle, phaseText, badgeTone;
+      if (d < 1.0) {
+        phaseTitle = "CLOSED — Detents Engaged, Locks Open";
+        phaseText = "Both 148 mm curved Short Tanto blades are concealed inside the 192 mm slim oval dual-handle housing. Each blade holds the opposing Rocker Lock flat (0°).";
+        badgeTone = "neutral";
+      } else if (d < P.S_TRAVEL) {
+        phaseTitle = "PHASE 1: Extending Blades (" + ext.toFixed(0) + " / 54 mm)";
+        phaseText = "The 50° Pull-Out Detent (~7.5 N) drags both blades forward 54 mm while the Rocker Locks remain unlocked with zero drag.";
+        badgeTone = "warn";
+      } else if (d < snapD) {
+        phaseTitle = "PHASE 2: T-Lug Stop Hit — Detent Pop & Unlock Clearing";
+        phaseText = "Both blades hit their twin T-lug forward stop shoulders (x = -15.8 mm). Continuing to pull pops the Pull-Out Detents free and pulls the blade tips past the Unlock Cams (-44.5 to -38.5 mm).";
+        badgeTone = "warn";
+      } else if (d < P.X_TIP_OP) {
+        phaseTitle = "PHASE 3: LOCKED! — Sliding Free";
+        phaseText = "CLICK! Opposing blade tips cleared the Unlock Cams, so the compliant leaf springs snapped both Rocker Lock teeth deep into the tang lock windows (+12.5°).";
+        badgeTone = "ok";
+      } else {
+        phaseTitle = "DEPLOYED — Two Locked Curved Short Tantos (120 mm Exposed)";
+        phaseText = "Both Short Tantos are separated and rigidly locked open (120 mm exposed curved blade on a 96 mm slim oval handle with twin front guard ears). Slide the companion blade back in to unlock!";
+        badgeTone = "ok";
+      }
+
+      return { ext, xA_rear, xA_tip, xB_tip, xB_rear, xB_notch, lockAng, isLocked, detentFlex, detentEngaged, phaseTitle, phaseText, badgeTone };
+    }
+
+    // =========================================================================
+    // Pure-JS 3D Painter's-Algorithm Perspective Renderer
+    // =========================================================================
+    function makeBoxFaces(x0, x1, y0, y1, z0, z1, color, alpha = 1.0, transformFn = null) {
+      const corners = [
+        [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+        [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+      ].map(p => (transformFn ? transformFn(p) : p));
+
+      const idx = [
+        [0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4],
+        [2, 3, 7, 6], [0, 4, 7, 3], [1, 2, 6, 5],
+      ];
+      return idx.map(f => ({ pts: f.map(i => corners[i]), color, alpha }));
+    }
+
+    function makeExtrudedPolyFaces(poly2d, z0, z1, color, alpha = 1.0, transformFn = null) {
+      const n = poly2d.length;
+      const bot = poly2d.map(([x, y]) => {
+        const p = [x, y, z0];
+        return transformFn ? transformFn(p) : p;
+      });
+      const top = poly2d.map(([x, y]) => {
+        const p = [x, y, z1];
+        return transformFn ? transformFn(p) : p;
+      });
+      const faces = [];
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        faces.push({ pts: [bot[i], bot[j], top[j], top[i]], color, alpha });
+      }
+      faces.push({ pts: [...top], color, alpha });
+      faces.push({ pts: [...bot].reverse(), color, alpha });
+      return faces;
+    }
+
+    // Exact Marten-Reference slim oval handle + twin compact front guard ears (matches photo!)
+    const TANTO_HILT_POLY = [
+      [  0.0,  14.2], [ -1.2,  16.4], [ -4.2,  17.4], [ -7.2,  16.2], [ -9.2,  14.0],
+      [-45.0,  13.8], [-80.0,  13.8], [-88.0,  13.2], [-92.5,  11.4], [-95.0,   8.2], [-96.0,  4.0],
+      [-96.0,  -4.0], [-95.0,  -8.2], [-92.5, -11.4], [-88.0, -13.2], [-80.0, -13.8], [-45.0, -13.8],
+      [ -9.2, -14.0], [ -7.2, -16.2], [ -4.2, -17.4], [ -1.2, -16.4], [  0.0, -14.2],
+    ];
+
+    // Exact Marten-Reference curved Short Tanto blade (stepped ricasso + Sori curve + diagonal Kissaki!)
+    function getTantoBladePoly(bx0) {
+      return [
+        [bx0 + 10.0,  5.6],
+        [bx0 + 34.0,  5.6],
+        [bx0 + 55.0,  6.1],
+        [bx0 + 78.0,  6.7],
+        [bx0 + 102.0, 7.3],
+        [bx0 + 118.0, 7.65],
+        [bx0 + 129.0, 7.65],
+        [bx0 + 131.3, 6.35], // Spine detent notch
+        [bx0 + 132.7, 6.35],
+        [bx0 + 134.0, 7.65],
+        [bx0 + 146.2, 7.65],
+        [bx0 + 148.0, 6.1],  // Rounded safety Tanto tip
+        [bx0 + 147.4, 4.8],
+        [bx0 + 130.0, -4.6], // Diagonal Kissaki to Yokote
+        [bx0 + 108.0, -6.2],
+        [bx0 + 84.0,  -7.2],
+        [bx0 + 62.0,  -7.7],
+        [bx0 + 48.0,  -7.8], // Full curved belly
+        [bx0 + 42.5,  -5.2], // Signature stepped ricasso plunge!
+        [bx0 + 10.0,  -5.2],
+      ];
+    }
+
+    function shadeHex(hex, factor) {
+      const c = parseInt(hex.slice(1), 16);
+      const r = Math.min(255, Math.max(0, Math.round(((c >> 16) & 255) * factor)));
+      const g = Math.min(255, Math.max(0, Math.round(((c >> 8) & 255) * factor)));
+      const b = Math.min(255, Math.max(0, Math.round((c & 255) * factor)));
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function buildKnife3DFaces(ext, lockAng, isKnifeB, dxOffset, expZ, pal, showCutaway) {
+      const faces = [];
+      const tf = (pt) => {
+        let [x, y, z] = pt;
+        if (isKnifeB) {
+          x = -x + dxOffset;
+          z = -z;
+        }
+        return [x, y, z];
+      };
+
+      const shellColor = isKnifeB ? pal.shellB : pal.shellA;
+      const bladeColor = isKnifeB ? pal.bladeB : pal.bladeA;
+      const rockerColor = lockAng > 10 ? pal.rockerLocked : pal.rockerUnlocked;
+      const shellAlpha = showCutaway ? 0.20 : 0.96;
+      const septAlpha = showCutaway ? 0.38 : 0.96;
+
+      const dzOwn = expZ * 24;
+      const dzBlade = expZ * 12;
+      const dzSept = 0;
+      const dzComp = -expZ * 18;
+
+      // 1. Slim Oval Handle Shell Own (+Z) with signature 3 silver M2x5 screw accents (2 guard ears + 1 pommel!)
+      if (!showCutaway || exploded) {
+        faces.push(...makeExtrudedPolyFaces(TANTO_HILT_POLY, P.Z_SEPT_P + dzOwn, P.Z_OUTER_P + dzOwn, shellColor, shellAlpha, tf));
+        if (!showCutaway) {
+          for (const [sx, sy] of [[-4.2, 13.6], [-4.2, -13.6], [-91.8, 0.0]]) {
+            const oct = [];
+            for (let a = 0; a < 8; a++) {
+              const ang = (a * Math.PI) / 4;
+              oct.push([sx + Math.cos(ang) * 1.9, sy + Math.sin(ang) * 1.9]);
+            }
+            faces.push(...makeExtrudedPolyFaces(oct, P.Z_OUTER_P + dzOwn, P.Z_OUTER_P + dzOwn + 0.3, "#e2e8f0", 1.0, tf));
+          }
+        }
+      } else {
+        faces.push(...makeExtrudedPolyFaces(TANTO_HILT_POLY, P.Z_SEPT_P, P.Z_OUTER_P, shellColor, 0.14, tf));
+      }
+
+      // 2. Central Septum
+      faces.push(...makeExtrudedPolyFaces(TANTO_HILT_POLY, P.Z_SEPT_N + dzSept, P.Z_SEPT_P + dzSept, pal.septum, septAlpha, tf));
+
+      // 3. Companion Shell (-Z)
+      faces.push(...makeExtrudedPolyFaces(TANTO_HILT_POLY, P.Z_OUTER_N + dzComp, P.Z_SEPT_N + dzComp, shellColor, shellAlpha, tf));
+
+      // 4. Rocker Lock
+      const rad = (lockAng * Math.PI) / 180;
+      const cosA = Math.cos(rad), sinA = Math.sin(rad);
+      const tfRocker = (pt) => {
+        const rx = pt[0] * cosA - pt[2] * sinA + P.X_PIVOT;
+        const rz = pt[0] * sinA + pt[2] * cosA + dzSept;
+        return tf([rx, pt[1], rz]);
+      };
+      faces.push(...makeBoxFaces(-12.5, 14.4, -2.6, 2.6, -1.1, 1.1, rockerColor, 0.96, tfRocker));
+      faces.push(...makeBoxFaces(9.3, 14.4, -2.6, 2.6, 0.4, 1.55, rockerColor, 1.0, tfRocker));
+      faces.push(...makeBoxFaces(-12.5, -6.5, -2.6, 2.6, -1.8, -0.5, rockerColor, 1.0, tfRocker));
+      faces.push(...makeBoxFaces(P.X_SPR_ANCH, P.X_CAM_0, -2.2, 2.2, -0.65 + dzSept, 0.65 + dzSept, pal.spring, 0.92, tf));
+
+      // 5. Reference-Matched Curved Short Tanto Blade (+Z Own Blade Channel)
+      const bx0 = P.X_REAR_CL + ext;
+      const bz0 = P.Z_SEPT_P + 0.3 + dzBlade;
+      const bz1 = bz0 + P.B_T;
+      faces.push(...makeBoxFaces(bx0, bx0 + P.TANG_L, 3.0, P.TANG_W/2, bz0, bz1, bladeColor, 0.96, tf));
+      faces.push(...makeBoxFaces(bx0, bx0 + P.TANG_L, -P.TANG_W/2, -3.0, bz0, bz1, bladeColor, 0.96, tf));
+      faces.push(...makeBoxFaces(bx0, bx0 + P.WIN_X0, -3.0, 3.0, bz0, bz1, bladeColor, 0.96, tf));
+      faces.push(...makeExtrudedPolyFaces(getTantoBladePoly(bx0), bz0, bz1, bladeColor, 0.96, tf));
+      // Signature long straight guide fuller groove (Bo-Hi)
+      faces.push(...makeBoxFaces(bx0 + 24, bx0 + 112, 1.1, 3.5, bz1, bz1 + 0.18, "#1e293b", 0.62, tf));
+
+      return faces;
+    }
+
+    function render3D(k, pal) {
+      const rect = c3d.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(10, Math.round(rect.width));
+      const h = Math.max(10, Math.round(rect.height));
+      if (c3d.width !== w * dpr || c3d.height !== h * dpr) {
+        c3d.width = w * dpr;
+        c3d.height = h * dpr;
+      }
+      const ctx = c3d.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      // Center view on midpoint between Handle A and Handle B
+      const cxWorld = pullD / 2;
+      const cyWorld = 0;
+      const czWorld = 0;
+
+      const allFaces = [
+        ...buildKnife3DFaces(k.ext, k.lockAng, false, 0, explodeT, pal, cutaway),
+        ...buildKnife3DFaces(k.ext, k.lockAng, true, pullD, explodeT, pal, cutaway),
+      ];
+
+      const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
+      const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+      const dist = 360 / camZoom;
+      const fov = Math.min(w, h) * 1.15;
+
+      function project(p) {
+        const x = p[0] - cxWorld;
+        const y = p[1] - cyWorld;
+        const z = p[2] - czWorld;
+        // Yaw around Y (wait: keep Y vertical up on screen, X horizontal, Z toward viewer!)
+        const x1 = x * cy + z * sy;
+        const z1 = -x * sy + z * cy;
+        const y2 = y * cp - z1 * sp;
+        const z2 = y * sp + z1 * cp;
+        const persp = fov / (dist - z2);
+        return { sx: w / 2 + x1 * persp, sy: h / 2 - y2 * persp, z: z2, vx: x1, vy: y2, vz: z2 };
+      }
+
+      // Light direction in camera space
+      const lx = 0.4, ly = 0.65, lz = 0.64;
+
+      const projected = allFaces.map(f => {
+        const pts = f.pts.map(project);
+        let sumZ = 0;
+        for (let i = 0; i < pts.length; i++) sumZ += pts[i].z;
+        const avgZ = sumZ / pts.length;
+        // Compute face normal for simple directional shading
+        const ux = pts[1].vx - pts[0].vx, uy = pts[1].vy - pts[0].vy, uz = pts[1].vz - pts[0].vz;
+        const vx = pts[2].vx - pts[0].vx, vy = pts[2].vy - pts[0].vy, vz = pts[2].vz - pts[0].vz;
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        const nlen = Math.hypot(nx, ny, nz) || 1;
+        nx /= nlen; ny /= nlen; nz /= nlen;
+        const dot = Math.abs(nx * lx + ny * ly + nz * lz);
+        const shade = 0.52 + 0.55 * dot;
+        return { pts, avgZ, fill: shadeHex(f.color, shade), alpha: f.alpha };
+      });
+
+      projected.sort((a, b) => a.avgZ - b.avgZ);
+
+      for (const f of projected) {
+        ctx.save();
+        ctx.globalAlpha = f.alpha;
+        ctx.beginPath();
+        ctx.moveTo(f.pts[0].sx, f.pts[0].sy);
+        for (let i = 1; i < f.pts.length; i++) ctx.lineTo(f.pts[i].sx, f.pts[i].sy);
+        ctx.closePath();
+        ctx.fillStyle = f.fill;
+        ctx.fill();
+        ctx.strokeStyle = pal.isLight ? "rgba(15,23,42,0.18)" : "rgba(248,250,252,0.16)";
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // Synchronized 2D X-Z Cutaway (Rocker Lock & Dual Channels)
+    // =========================================================================
+    function renderXZ(k, pal) {
+      const rect = cXZ.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(10, Math.round(rect.width));
+      const h = Math.max(10, Math.round(rect.height));
+      if (cXZ.width !== w * dpr || cXZ.height !== h * dpr) {
+        cXZ.width = w * dpr;
+        cXZ.height = h * dpr;
+      }
+      const ctx = cXZ.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      // Show Handle A [-94 .. +115] horizontally, Z [-13 .. +13] vertically
+      const xMin = -96, xMax = 118;
+      const zRange = 14.0;
+      const sx = (x) => ((x - xMin) / (xMax - xMin)) * w;
+      const sz = (z) => h / 2 - (z / zRange) * (h / 2 - 12);
+      const scaleX = w / (xMax - xMin);
+      const scaleZ = (h / 2 - 12) / zRange;
+
+      // Grid
+      ctx.strokeStyle = pal.grid;
+      ctx.lineWidth = 1;
+      for (let gx = -90; gx <= 110; gx += 20) {
+        ctx.beginPath(); ctx.moveTo(sx(gx), 0); ctx.lineTo(sx(gx), h); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(0, sz(0)); ctx.lineTo(w, sz(0)); ctx.stroke();
+
+      // Handle A outer shells & septum
+      ctx.fillStyle = pal.shellA;
+      ctx.globalAlpha = 0.45;
+      // +Z outer wall
+      ctx.fillRect(sx(-P.L_H), sz(P.Z_OUTER_P), P.L_H * scaleX, P.T_WALL * scaleZ);
+      // -Z outer wall
+      ctx.fillRect(sx(-P.L_H), sz(P.Z_CHAN_N), P.L_H * scaleX, P.T_WALL * scaleZ);
+      // Rear solid block behind Own Channel & Companion End-Stop
+      ctx.fillRect(sx(-P.L_H), sz(P.Z_CHAN_P), (P.L_H + P.X_OWN_REAR) * scaleX, P.T_CHAN * scaleZ);
+      ctx.fillRect(sx(-P.L_H), sz(P.Z_SEPT_N), (P.L_H + P.X_COMP_END) * scaleX, P.T_CHAN * scaleZ);
+      // Septum segments (outside rocker window)
+      ctx.fillStyle = pal.septum;
+      ctx.fillRect(sx(-P.L_H), sz(P.Z_SEPT_P), (P.L_H - 76.5) * scaleX, P.T_SEPT * scaleZ);
+      ctx.fillRect(sx(-18.2), sz(P.Z_SEPT_P), 18.2 * scaleX, P.T_SEPT * scaleZ);
+
+      // Handle B ghost outline (right side)
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = pal.shellB;
+      ctx.fillRect(sx(pullD), sz(P.Z_OUTER_P), P.L_H * scaleX, P.H_T * scaleZ);
+      ctx.globalAlpha = 1.0;
+
+      // Blade A (+Z channel, showing tang lock window!)
+      const bzTop = P.Z_SEPT_P + 0.3 + P.B_T;
+      ctx.fillStyle = pal.bladeA;
+      // Rear of window
+      ctx.fillRect(sx(k.xA_rear), sz(bzTop), P.WIN_X0 * scaleX, P.B_T * scaleZ);
+      // Front of window to tip
+      ctx.fillRect(sx(k.xA_rear + P.WIN_X1), sz(bzTop), (P.L_B - P.WIN_X1) * scaleX, P.B_T * scaleZ);
+      // Window outline
+      ctx.strokeStyle = pal.bladeA;
+      ctx.setLineDash([3, 2]);
+      ctx.strokeRect(sx(k.xA_rear + P.WIN_X0), sz(bzTop), (P.WIN_X1 - P.WIN_X0) * scaleX, P.B_T * scaleZ);
+      ctx.setLineDash([]);
+
+      // Blade B (-Z companion channel)
+      const bzBTop = P.Z_SEPT_N - 0.3;
+      ctx.fillStyle = pal.bladeB;
+      ctx.fillRect(sx(k.xB_tip), sz(bzBTop), Math.min(P.L_B, xMax - k.xB_tip) * scaleX, P.B_T * scaleZ);
+
+      // Rocker Lock A (exact rotated polygon!)
+      const rad = (k.lockAng * Math.PI) / 180;
+      const cosA = Math.cos(rad), sinA = Math.sin(rad);
+      function rPt(dx, dz) {
+        const x = P.X_PIVOT + dx * cosA - dz * sinA;
+        const z = dx * sinA + dz * cosA;
+        return [sx(x), sz(z)];
+      }
+      const rockerPoly = [
+        rPt(-12.5, 0.9), rPt(0, 1.2), rPt(8.1, 1.15), rPt(8.6, 1.6),
+        rPt(13.6, 1.6), rPt(14.2, 1.0), rPt(14.2, -1.0), rPt(0, -1.1),
+        rPt(-6.5, -1.0), rPt(-9.1, -1.85), rPt(-11.7, -1.85), rPt(-12.5, -1.3)
+      ];
+      ctx.beginPath();
+      ctx.moveTo(rockerPoly[0][0], rockerPoly[0][1]);
+      for (let i = 1; i < rockerPoly.length; i++) ctx.lineTo(rockerPoly[i][0], rockerPoly[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = k.isLocked ? pal.rockerLocked : pal.rockerUnlocked;
+      ctx.fill();
+      ctx.strokeStyle = pal.fg;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Compliant Leaf Spring curve from rear arm to anchor at (-73, 0)
+      const rootPt = rPt(-12.5, 0.0);
+      const anchPt = [sx(P.X_SPR_ANCH), sz(0)];
+      ctx.beginPath();
+      ctx.moveTo(rootPt[0], rootPt[1]);
+      ctx.bezierCurveTo(
+        (rootPt[0] + anchPt[0]) / 2, rootPt[1],
+        (rootPt[0] + anchPt[0]) / 2, anchPt[1],
+        anchPt[0], anchPt[1]
+      );
+      ctx.strokeStyle = pal.spring;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      // Pivot Pin dot
+      ctx.beginPath();
+      ctx.arc(sx(P.X_PIVOT), sz(0), 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = pal.fg;
+      ctx.fill();
+
+      // Labels
+      ctx.fillStyle = pal.fg;
+      ctx.font = "12px monospace";
+      ctx.fillText("Pivot (-34)", sx(P.X_PIVOT) - 26, sz(0) - 18);
+      ctx.fillStyle = k.isLocked ? pal.rockerLocked : pal.rockerUnlocked;
+      ctx.fillText(k.isLocked ? "LOCKED (+12.5°)" : `UNLOCKED (${k.lockAng.toFixed(1)}°)`, sx(-25), sz(9.5));
+      ctx.fillStyle = pal.muted;
+      ctx.fillText("Companion Stop (-55.5)", sx(-88), sz(-10.8));
+    }
+
+    // =========================================================================
+    // Synchronized 2D X-Y Cutaway (Pull-Out Detent & T-Lug Forward Stop)
+    // =========================================================================
+    function renderXY(k, pal) {
+      const rect = cXY.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(10, Math.round(rect.width));
+      const h = Math.max(10, Math.round(rect.height));
+      if (cXY.width !== w * dpr || cXY.height !== h * dpr) {
+        cXY.width = w * dpr;
+        cXY.height = h * dpr;
+      }
+      const ctx = cXY.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const xMin = -96, xMax = 118;
+      const yRange = 22.0;
+      const sx = (x) => ((x - xMin) / (xMax - xMin)) * w;
+      const sy = (y) => h / 2 - (y / yRange) * (h / 2 - 10);
+      const scaleX = w / (xMax - xMin);
+      const scaleY = (h / 2 - 10) / yRange;
+
+      // Grid
+      ctx.strokeStyle = pal.grid;
+      ctx.lineWidth = 1;
+      for (let gx = -90; gx <= 110; gx += 20) {
+        ctx.beginPath(); ctx.moveTo(sx(gx), 0); ctx.lineTo(sx(gx), h); ctx.stroke();
+      }
+
+      // Sculpted Japanese Tanto Handle A silhouette (flared Tsuba + waisted Tsuka + rounded Kashira)
+      ctx.beginPath();
+      ctx.moveTo(sx(TANTO_HILT_POLY[0][0]), sy(TANTO_HILT_POLY[0][1]));
+      for (let i = 1; i < TANTO_HILT_POLY.length; i++) {
+        ctx.lineTo(sx(TANTO_HILT_POLY[i][0]), sy(TANTO_HILT_POLY[i][1]));
+      }
+      ctx.closePath();
+      ctx.fillStyle = pal.shellA;
+      ctx.globalAlpha = 0.28;
+      ctx.fill();
+      ctx.globalAlpha = 1.0;
+      ctx.strokeStyle = pal.shellA;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // T-Lug Forward Stop Shoulder indicators at x = -18.8
+      ctx.fillStyle = pal.shellA;
+      ctx.fillRect(sx(P.X_STOP_FWD), sy(10.8), 18.8 * scaleX, 3.0 * scaleY);
+      ctx.fillRect(sx(P.X_STOP_FWD), sy(-7.8), 18.8 * scaleX, 3.0 * scaleY);
+
+      // Blade A (+Z, translucent blue) showing T-Lug + Lock Window + Spine Notch
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = pal.bladeA;
+      // T-lug
+      ctx.fillRect(sx(k.xA_rear), sy(P.TANG_W/2), P.TANG_L * scaleX, P.TANG_W * scaleY);
+      // Main tanto blade silhouette
+      ctx.beginPath();
+      ctx.moveTo(sx(k.xA_rear + P.TANG_L), sy(P.B_W/2));
+      ctx.lineTo(sx(k.xA_rear + P.DET_BLADE_X - 3.0), sy(P.B_W/2));
+      ctx.lineTo(sx(k.xA_rear + P.DET_BLADE_X - 0.7), sy(P.B_W/2 - P.DET_DEPTH));
+      ctx.lineTo(sx(k.xA_rear + P.DET_BLADE_X + 0.7), sy(P.B_W/2 - P.DET_DEPTH));
+      ctx.lineTo(sx(k.xA_rear + P.DET_BLADE_X + 1.8), sy(P.B_W/2));
+      ctx.lineTo(sx(k.xA_tip - 2.0), sy(P.B_W/2));
+      ctx.lineTo(sx(k.xA_tip), sy(2.2));
+      ctx.lineTo(sx(k.xA_rear + 112), sy(-P.B_W/2));
+      ctx.lineTo(sx(k.xA_rear + P.TANG_L), sy(-P.B_W/2));
+      ctx.closePath();
+      ctx.fill();
+      // Lock window cutout
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(sx(k.xA_rear + P.WIN_X0), sy(P.WIN_H/2), (P.WIN_X1 - P.WIN_X0) * scaleX, P.WIN_H * scaleY);
+      ctx.restore();
+
+      // Blade B (-Z, translucent violet) showing spine notch mating with Handle A's detent!
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = pal.bladeB;
+      ctx.beginPath();
+      ctx.moveTo(sx(k.xB_tip), sy(2.2));
+      ctx.lineTo(sx(k.xB_tip + 2.0), sy(P.B_W/2));
+      ctx.lineTo(sx(k.xB_notch - 1.8), sy(P.B_W/2));
+      ctx.lineTo(sx(k.xB_notch - 0.7), sy(P.B_W/2 - P.DET_DEPTH));
+      ctx.lineTo(sx(k.xB_notch + 0.7), sy(P.B_W/2 - P.DET_DEPTH));
+      ctx.lineTo(sx(k.xB_notch + 3.0), sy(P.B_W/2));
+      ctx.lineTo(sx(Math.min(xMax, k.xB_rear)), sy(P.B_W/2));
+      ctx.lineTo(sx(Math.min(xMax, k.xB_rear)), sy(-P.B_W/2));
+      ctx.lineTo(sx(k.xB_tip + 24), sy(-P.B_W/2));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Pull-Out Detent Compliant Spring Beam on Handle A (+Y spine, x from -64 to -42)
+      const tipY = 7.8 + k.detentFlex;
+      ctx.beginPath();
+      ctx.moveTo(sx(-64.0), sy(8.8));
+      ctx.quadraticCurveTo(sx(-52.0), sy(8.8 + k.detentFlex * 0.4), sx(P.X_DET_COMP), sy(tipY + 1.0));
+      ctx.strokeStyle = pal.spring;
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+      // Detent nub triangle
+      ctx.beginPath();
+      ctx.moveTo(sx(P.X_DET_COMP - 1.7), sy(tipY + 0.4));
+      ctx.lineTo(sx(P.X_DET_COMP), sy(tipY - P.DET_DEPTH));
+      ctx.lineTo(sx(P.X_DET_COMP + 2.9), sy(tipY + 0.4));
+      ctx.closePath();
+      ctx.fillStyle = pal.spring;
+      ctx.fill();
+
+      // Labels
+      ctx.fillStyle = pal.spring;
+      ctx.font = "12px monospace";
+      ctx.fillText("Pull-Out Detent (-42)", sx(-74), sy(14.5));
+      ctx.fillStyle = pal.fg;
+      ctx.fillText("T-Lug Stop (-15.8)", sx(-22), sy(-14.0));
+    }
+
+    // =========================================================================
+    // UI Update Loop
+    // =========================================================================
+    function updateAll() {
+      const k = computeKinematics(pullD);
+      const pal = getPalette();
+
+      readoutPull.textContent = `d = ${pullD.toFixed(1)} mm · Ext = ${k.ext.toFixed(1)} / 54.0 mm · Rocker = ${k.isLocked ? "LOCKED" : "UNLOCKED"} (${k.lockAng.toFixed(1)}°)`;
+      phaseBadge.textContent = k.phaseTitle;
+      phaseExplain.textContent = k.phaseText;
+
+      statExt.textContent = `${k.ext.toFixed(1)} / 54.0 mm`;
+      statExp.textContent = pullD < 120 ? `${k.xA_tip.toFixed(1)} mm (in sheath)` : `120.0 mm (free!)`;
+      statLock.textContent = k.isLocked ? "LOCKED (+12.5°)" : `UNLOCKED (${k.lockAng.toFixed(1)}°)`;
+      statLock.style.color = k.isLocked ? pal.rockerLocked : pal.rockerUnlocked;
+      statDetent.textContent = k.detentEngaged ? "ENGAGED (~7.5 N)" : (k.detentFlex > 0.1 ? "FLEXED (Popped!)" : "CLEAR");
+
+      render3D(k, pal);
+      renderXZ(k, pal);
+      renderXY(k, pal);
+    }
+
+    // Animation loop
+    let lastTs = 0;
+    function tick(ts) {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+      lastTs = ts;
+      let dirty = false;
+
+      if (playing) {
+        pullD += playDir * dt * 40.0;
+        if (pullD >= 138) { pullD = 138; playDir = -1; }
+        if (pullD <= 0) { pullD = 0; playDir = 1; }
+        sliderPull.value = pullD.toFixed(1);
+        dirty = true;
+      }
+
+      const targetExp = exploded ? 1.0 : 0.0;
+      if (Math.abs(explodeT - targetExp) > 0.005) {
+        explodeT += (targetExp - explodeT) * Math.min(1, dt * 8);
+        dirty = true;
+      }
+
+      if (dirty) updateAll();
+      requestAnimationFrame(tick);
+    }
+
+    // Event bindings
+    sliderPull.addEventListener("input", () => {
+      playing = false;
+      btnPlay.textContent = "▶ Play Cycle";
+      pullD = parseFloat(sliderPull.value);
+      updateAll();
+    });
+
+    btnPlay.addEventListener("click", () => {
+      playing = !playing;
+      btnPlay.textContent = playing ? "⏸ Pause" : "▶ Play Cycle";
+    });
+
+    document.getElementById("btnClosed").onclick = () => { playing = false; btnPlay.textContent = "▶ Play Cycle"; pullD = 0; sliderPull.value = 0; updateAll(); };
+    document.getElementById("btnStop").onclick = () => { playing = false; btnPlay.textContent = "▶ Play Cycle"; pullD = 54; sliderPull.value = 54; updateAll(); };
+    document.getElementById("btnSnap").onclick = () => { playing = false; btnPlay.textContent = "▶ Play Cycle"; pullD = 82; sliderPull.value = 82; updateAll(); };
+    document.getElementById("btnOpen").onclick = () => { playing = false; btnPlay.textContent = "▶ Play Cycle"; pullD = 132; sliderPull.value = 132; updateAll(); };
+
+    document.getElementById("chkCutaway").addEventListener("change", (e) => { cutaway = e.target.checked; updateAll(); });
+    document.getElementById("chkExplode").addEventListener("change", (e) => { exploded = e.target.checked; updateAll(); });
+    document.getElementById("btnResetCam").addEventListener("click", () => { camYaw = -0.35; camPitch = 0.30; camZoom = 1.05; updateAll(); });
+
+    // Orbit drag + zoom on 3D canvas
+    c3d.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; c3d.setPointerCapture(e.pointerId); });
+    c3d.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      camYaw += (e.clientX - lastX) * 0.009;
+      camPitch = Math.max(-1.2, Math.min(1.2, camPitch + (e.clientY - lastY) * 0.009));
+      lastX = e.clientX; lastY = e.clientY;
+      updateAll();
+    });
+    c3d.addEventListener("pointerup", () => { dragging = false; });
+    c3d.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      camZoom = Math.max(0.55, Math.min(2.2, camZoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+      updateAll();
+    }, { passive: false });
+
+    window.addEventListener("resize", updateAll);
+    window.addEventListener("themechange", updateAll);
+
+    updateAll();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
