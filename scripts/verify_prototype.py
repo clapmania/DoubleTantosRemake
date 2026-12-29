@@ -101,8 +101,8 @@ m_rocker_locked = inv_tf(meshes["rocker_lock"], T_rocker)
 
 T_piv_to_0 = trimesh.transformations.translation_matrix([-X_PIVOT, 0, 0])
 T_piv_back = trimesh.transformations.translation_matrix([X_PIVOT, 0, 0])
-T_unlock = T_piv_back @ trimesh.transformations.rotation_matrix(np.radians(+12.5), [0, 1, 0]) @ T_piv_to_0
-m_rocker_rigid_only = m_rocker_locked.slice_plane(plane_origin=[-44.6, 0, 0], plane_normal=[1, 0, 0], cap=True)
+T_unlock = T_piv_back @ trimesh.transformations.rotation_matrix(np.radians(12.5 - (-3.5)), [0, 1, 0]) @ T_piv_to_0
+m_rocker_rigid_only = m_rocker_locked.slice_plane(plane_origin=[-42.6, 0, 0], plane_normal=[1, 0, 0], cap=True)
 m_rocker_unlocked = inv_tf(m_rocker_rigid_only, T_unlock)
 
 print("  Restored Handle Coordinate Bounds Check:")
@@ -250,6 +250,7 @@ checks.append(check_pair("Closed: Blade A vs Handle B Comp Shell (detent engaged
 checks.append(check_pair("Closed: Blade B vs Handle A Comp Shell", bB_cl, m_comp, expect_collision=False))
 checks.append(check_pair("Closed: Blade A vs Blade B (zero cross-channel contact)", bA_cl, bB_cl, expect_collision=False))
 checks.append(check_pair("Closed: Unlocked Rocker vs Blade A (free slide)", m_rocker_unlocked, bA_cl, expect_collision=False))
+checks.append(check_pair("Closed: Unlocked Rocker vs Blade B (cam tangent)", m_rocker_unlocked, bB_cl, expect_collision=False))
 checks.append(check_pair("Mid-Slide (ext=27): Blade A vs Handle A Own Shell", blade_A(27.0), m_own, expect_collision=False))
 checks.append(check_pair("Open (ext=54): Blade A vs Handle A Own Shell", bA_op, m_own, expect_collision=False))
 checks.append(check_pair("Open (ext=54): Locked Rocker Tooth vs Blade A (in window!)", m_rocker_locked, bA_op, expect_collision=False))
@@ -268,6 +269,62 @@ for i in range(len(all_holes)):
 fastener_ok = min_wall >= 2.0
 print(f"  [{'PASS' if fastener_ok else 'FAIL'}] Min septum solid wall between any two fastener bores: {min_wall:.2f} mm (>= 2.0 mm)")
 checks.append(fastener_ok)
+
+print("\n" + "=" * 72)
+print("5. REAL-STL WORST-CASE RETRACTION & CHANNEL-PLAY AUDIT")
+print("=" * 72)
+
+# Find exact locked & worst-case unlocked Z extents directly on real rocker_lock.stl
+def rocker_extents_at_theta(theta_deg):
+    d_ang = 12.5 - theta_deg
+    M = T_piv_back @ trimesh.transformations.rotation_matrix(np.radians(d_ang), [0, 1, 0]) @ T_piv_to_0
+    mr = inv_tf(m_rocker_rigid_only, M)
+    v = mr.vertices
+    front = v[v[:, 0] > X_PIVOT + 4.0]
+    rear = v[v[:, 0] < X_PIVOT - 2.0]
+    return float(front[:, 2].max()), float(front[:, 2].min()), float(rear[:, 2].min()), float(rear[:, 2].max())
+
+# 5a. Locked state (+12.5 deg): must penetrate >= 1.8 mm into Blade A & clear -5.40 mm outer wall by >= 0.5 mm
+t_max_lk, _, c_min_lk, _ = rocker_extents_at_theta(12.5)
+lock_pen_nom = t_max_lk - (Z_BLADE_A - B_T / 2.0)  # vs nominal Blade A bottom (+2.00)
+cam_wall_clr = c_min_lk - (-5.40)
+ok_lock_pen = lock_pen_nom >= 1.80
+ok_cam_wall = cam_wall_clr >= 0.50
+print(f"  [{'PASS' if ok_lock_pen else 'FAIL'}] Locked (+12.5°): Tooth Z_max={t_max_lk:+.2f} mm -> penetration into Blade A = {lock_pen_nom:.2f} mm (>= 1.80 mm)")
+print(f"  [{'PASS' if ok_cam_wall else 'FAIL'}] Locked (+12.5°): Cam Z_min={c_min_lk:+.2f} mm -> clearance to -5.40 mm outer wall = {cam_wall_clr:.2f} mm (>= 0.50 mm)")
+checks.extend([ok_lock_pen, ok_cam_wall])
+
+# 5b. Worst-case channel-play unlock: Blade B pushed hard against -5.40 mm outer wall (Z_B_top = -2.30 mm)
+#     AND ultra-worst FDM slop (-2.50 mm) — Lock Tooth MUST stay >= 0.60 mm BELOW worst-case Blade A bottom (+1.70 mm)!
+for lbl, z_b_top, req_gap in [
+    ("Worst-case rigid wall (Blade B Z_top=-2.30)", -2.30, 0.80),
+    ("Ultra-worst FDM slop  (Blade B Z_top=-2.50)", -2.50, 0.60),
+    ("Nominal centered      (Blade B Z_top=-2.00)", -2.00, 0.80),
+]:
+    best_th = 12.5
+    for th in np.linspace(-6.0, 12.5, 371):
+        _, _, c_min, _ = rocker_extents_at_theta(th)
+        if c_min <= z_b_top:
+            best_th = th
+            break
+    t_max, f_min, c_min, r_max = rocker_extents_at_theta(best_th)
+    gap_to_A = 1.70 - t_max
+    ok_gap = (gap_to_A >= req_gap) and (f_min >= -1.75) and (r_max <= 1.68)
+    print(f"  [{'PASS' if ok_gap else 'FAIL'}] {lbl} -> theta={best_th:+5.2f}° | Tooth Z_max={t_max:+.2f} | Gap to BladeA(+1.70)={gap_to_A:+.2f} mm (>={req_gap:.2f})")
+    checks.append(ok_gap)
+
+# 5c. Closing timing margin: Blade B full-thickness flat surface (Y in [-2.6, +1.0]) must pass X_CAM_0 (-42.5)
+#     at least 8.0 mm BEFORE Blade B tip hits X_COMP_END (-66.5 mm)!
+pts_b, _ = trimesh.sample.sample_surface(m_blade0, 50000)
+flat_b = pts_b[(pts_b[:, 2] < -1.50) & (pts_b[:, 1] >= -2.6) & (pts_b[:, 1] <= 1.0)]
+x_max_flat_local = float(flat_b[:, 0].max())
+# At closing d, flat reach in A = d + 28.0 - x_max_flat_local; reaches -42.5 at d_unlock = x_max_flat_local - 70.5
+d_unlock = x_max_flat_local - 70.5
+d_stop = 53.5  # tip (148) hits -66.5 at d = 148 - 66.5 - 28 = 53.5
+early_margin = d_unlock - d_stop
+ok_timing = early_margin >= 8.0
+print(f"  [{'PASS' if ok_timing else 'FAIL'}] Closing early-unlock margin before X_COMP_END: {early_margin:.2f} mm (>= 8.0 mm; unlocks at d={d_unlock:.1f} vs stop d={d_stop:.1f})")
+checks.append(ok_timing)
 
 print("\nOverall verification:", "ALL PASSED!" if (all_ok and all(checks)) else "ISSUES DETECTED — REVIEW ABOVE!")
 sys.exit(0 if (all_ok and all(checks)) else 1)

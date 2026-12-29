@@ -226,48 +226,60 @@ module part_blade_trainer() {
 // PART 2: Rocker Lock with Integrated Compliant Leaf Spring
 // ----------------------------------------------------------------------------
 module rocker_rigid_2d() {
-    dx_t0 = X_TOOTH_0 - X_PIVOT; // +9.0
+    dx_t0 = X_TOOTH_0 - X_PIVOT; // +9.5
     dx_t1 = X_TOOTH_1 - X_PIVOT; // +14.4
-    dx_c0 = X_CAM_0   - X_PIVOT; // -12.5
-    dx_c1 = X_CAM_1   - X_PIVOT; // -6.5
+    dx_c0 = X_CAM_0   - X_PIVOT; // -10.5
+    dx_c1 = X_CAM_1   - X_PIVOT; // -3.5
 
     difference() {
         union() {
-            // Pivot hub (Ø3.2 mm -> fits cleanly inside 3.4 mm septum!)
-            circle(d = 3.2);
+            // Strengthened pivot hub (Ø3.34 mm clipped to ±1.62 mm Z -> fits 3.4 mm septum, 0.65 mm wall!)
+            intersection() {
+                circle(d = 3.34);
+                square([4.0, 3.24], center = true);
+            }
 
-            // Front arm + Lock Tooth (+Z) with stepped neck for >0.3 mm rear-tang clearance
+            // Front arm + Lock Tooth (+Z):
+            //   - At theta=0 deg (unlocked), tooth top is only +0.95 mm (0.75 mm below septum +1.70!)
+            //   - When Blade B pushes cam to -2.30 mm (worst-case outer wall!), rocker swings to -1.4 deg
+            //     -> tooth drops to +0.69 mm (+1.01 mm wide-open air gap below Blade A!)
+            //   - At theta=+12.5 deg (locked), tooth rises to +3.93 mm (2.23 mm deep lockup!)
+            //   - 45-deg top-front lead-in bevel prevents burr snagging while keeping lower lock face crisp vertical!
             polygon([
-                [0.0,         -1.35],
-                [dx_t1,       -1.10],
-                [dx_t1,        0.95],
-                [dx_t1 - 0.6,  1.45],
-                [dx_t0 + 0.4,  1.45],
-                [dx_t0 - 0.1, -0.15],
-                [0.0,          0.55]
+                [0.0,         -1.30],
+                [dx_t0 - 1.5, -0.88],
+                [dx_t1,       -0.28],
+                [dx_t1,        0.42],
+                [dx_t1 - 0.55, 0.95],
+                [dx_t0 + 0.4,  0.95],
+                [dx_t0 - 0.2, -0.15],
+                [0.0,          0.70]
             ]);
 
-            // Rear arm + Unlock Cam (-Z into Companion Channel)
+            // Rear arm + Deepened Unlock Cam (-Z into Companion Channel):
+            //   - Peaked nose at u in [-9.5, -8.2], Z = -2.50 mm (at theta=0 deg)
+            //   - Smooth 26-deg front entry ramp from u = -3.5 (X = -35.5) -> zero snag on Blade B entry!
+            //   - At theta=+12.5 deg (locked), cam nose reaches -4.50 mm (0.90 mm clear of -5.40 mm shell wall!)
             polygon([
-                [0.0,          1.0],
-                [dx_c0,        0.8],
-                [dx_c0,       -1.2],
-                [dx_c0 + 0.8, -1.75],
-                [dx_c1 - 2.6, -1.75],
-                [dx_c1,       -0.95],
-                [0.0,         -1.0]
+                [0.0,          0.72],
+                [dx_c0,        0.48],
+                [dx_c0,       -1.35],
+                [dx_c0 + 1.0, -2.50],
+                [dx_c0 + 2.3, -2.50],
+                [dx_c1,       -0.98],
+                [0.0,         -1.15]
             ]);
         }
-        circle(d = PIN_BORE);
+        circle(d = ROCKER_BORE);
     }
 }
 
 module rocker_full_2d_xz() {
     dx_anch = X_SPR_ANCH - X_PIVOT; // -44.0 mm from pivot
-    dx_root = X_CAM_0 - X_PIVOT;    // -12.5 mm from pivot
+    dx_root = X_CAM_0 - X_PIVOT;    // -10.5 mm from pivot
 
-    rx_root = dx_root * cos(LOCK_ANG) - (0.1) * sin(LOCK_ANG);
-    rz_root = dx_root * sin(LOCK_ANG) + (0.1) * cos(LOCK_ANG);
+    rx_root = dx_root * cos(LOCK_ANG) - (-0.15) * sin(LOCK_ANG);
+    rz_root = dx_root * sin(LOCK_ANG) + (-0.15) * cos(LOCK_ANG);
 
     union() {
         rotate(LOCK_ANG) rocker_rigid_2d();

@@ -54,7 +54,8 @@ X_COMP_END  = -(X_TIP_CL + 0.5);        // -66.5 mm (companion sheath end-stop w
 // --- Rocker Lock Geometry (Mutual Unlocking Seesaw) ---
 X_PIVOT     = -32.0; // Pivot X coordinate
 PIN_DIA     = 1.75;  // Standard 1.75 mm filament pin (or 2.0 mm steel pin)
-PIN_BORE    = 2.15;  // Bore diameter in rocker and septum bearings
+PIN_BORE    = 2.15;  // Bore/U-trench width in septum & shell clamping bosses (unchanged for drop-in compat!)
+ROCKER_BORE = 2.05;  // Snug bore in rocker hub (+0.30 mm on 1.75 mm filament -> +25% thicker hub wall!)
 PIN_LEN     = 22.0;  // Pin length (y in [-11.0, +11.0], clamped at ±10.1..±11.2)
 
 LOCK_H      = 5.2;   // Rocker body height along Y (y in [-2.6, +2.6])
@@ -67,16 +68,18 @@ WIN_X1      = 11.8;  // 7.6 mm long window
 WIN_H       = 6.0;   // Window height along Y (y in [-3.0, +3.0])
 
 // Lock tooth (front arm of rocker, engages +Z blade channel)
-X_TOOTH_0   = -22.7;
-X_TOOTH_1   = -17.6; // 5.1 mm long tooth (generous swing clearance in 7.6 mm window)
+X_TOOTH_0   = -22.5;
+X_TOOTH_1   = -17.6; // 4.9 mm long tooth (generous swing clearance in 7.6 mm window)
 
 // Unlock cam (rear arm of rocker, protrudes into -Z companion channel)
-X_CAM_0     = -44.5;
-X_CAM_1     = -38.5;
+// Shifted +2 mm forward & deepened to Z=-2.50 at theta=0 so Blade B unlocks
+// 10-14 mm BEFORE hitting X_COMP_END, even when pushed against -5.40 mm wall!
+X_CAM_0     = -42.5;
+X_CAM_1     = -35.5;
 
 // Rocker spring anchor inside septum (behind Companion End-Stop -66.5)
 X_SPR_ANCH  = -76.0;
-SPR_BEAM_T  = 1.30;  // Compliant leaf spring thickness (flexes in printer XY!)
+SPR_BEAM_T  = 1.10;  // Tuned compliant leaf spring (smooth ~1.8 N unlock, low PLA stress!)
 
 // --- Pull-Out Coupling Detent (Compliant Spring in Companion Channel, +Y Spine) ---
 DET_BLADE_X = 132.0; // 16 mm behind tip -> handle x = -50.0 when closed
