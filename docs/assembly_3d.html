@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DoubleTantosRemake — 3D 拼装原理示意图（可显转轴 / 分层半透明）</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    canvas { touch-action: none; user-select: none; }
+    input[type="range"] { cursor: pointer; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto p-3 sm:p-5 space-y-4">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-lg sm:text-xl font-semibold tracking-tight">
+          DoubleTantosRemake — 3D 拼装与联动原理示意图
+        </h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          拖动旋转 · 滚轮缩放 · 独立控制每个零件【实体 / 半透明 / 隐藏】· 转轴与 M2(Ø5mm大帽)/M1.4 五金全可视
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-1.5 text-xs">
+        <button id="presetPivot" class="px-2.5 py-1.5 rounded-lg font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+          透视看转轴与卡簧
+        </button>
+        <button id="presetExplode" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] transition">
+          3D 爆炸拼装图
+        </button>
+        <button id="presetDual" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] transition">
+          双刀互解锁演示
+        </button>
+        <button id="presetSolid" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] transition">
+          成品实体
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Layout: 3D Canvas + Right Control Sidebar -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- Left 8 cols: Interactive 3D Viewport + Sliders -->
+      <div class="lg:col-span-8 space-y-3">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <!-- Camera & View Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[var(--muted-foreground)] font-medium">视角：</span>
+              <button data-cam="iso" class="camBtn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">等轴测</button>
+              <button data-cam="pivot" class="camBtn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">转轴特写</button>
+              <button data-cam="top" class="camBtn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">俯视(X-Z锁舌)</button>
+              <button data-cam="side" class="camBtn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">侧视(X-Y刀型)</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="chkLabels" type="checkbox" checked class="accent-[var(--primary)]" />
+                <span>3D 标注引线</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="chkDual" type="checkbox" class="accent-[var(--primary)]" />
+                <span>显示对插副刀</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 3D Canvas -->
+          <div class="relative w-full h-[380px] sm:h-[440px] rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--background)]">
+            <canvas id="canvas3d" class="w-full h-full block"></canvas>
+            <div id="hudPhase" class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-sm pointer-events-none">
+              透视视图 · 转轴支承跷跷板卡簧锁
+            </div>
+          </div>
+
+          <!-- Two Synchronized Sliders: Explode + Mechanism Stroke -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-medium">爆炸拼装展开（沿 Z 轴分层）</span>
+                <span id="valExplode" class="font-mono tabular-nums text-[var(--primary)]">35%</span>
+              </div>
+              <input id="sliderExplode" type="range" min="0" max="100" step="1" value="35" class="w-full accent-[var(--primary)]" />
+            </div>
+
+            <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-1">
+              <div class="flex justify-between items-center text-xs">
+                <span class="font-medium">刀片行程 / 跷跷板锁动作</span>
+                <div class="flex items-center gap-2">
+                  <span id="valPull" class="font-mono tabular-nums text-[var(--primary)]">展开锁定</span>
+                  <button id="btnAnim" class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs">▶ 演示</button>
+                </div>
+              </div>
+              <input id="sliderPull" type="range" min="0" max="132" step="1" value="132" class="w-full accent-[var(--primary)]" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 5-Step Guided Assembly Strip -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold">分步拼装导览（点击自动切换该步高亮视角与透明层）</h2>
+            <span class="text-xs text-[var(--muted-foreground)] font-mono">已适配 Ø5.0 mm 宽帽 M2 螺丝（沉孔 Ø5.5 mm）</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-xs" id="stepButtons">
+            <button data-step="1" class="stepBtn px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-left">
+              <div class="font-semibold">1. 压热熔螺母</div>
+              <div class="text-[var(--muted-foreground)]">中隔板 3+3 交错</div>
+            </button>
+            <button data-step="2" class="stepBtn px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-left">
+              <div class="font-semibold">2. 锁副刀鞘壳</div>
+              <div class="text-[var(--muted-foreground)]">3×M2 + 2×M1.4</div>
+            </button>
+            <button data-step="3" class="stepBtn px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-left">
+              <div class="font-semibold">3. 穿转轴+卡簧</div>
+              <div class="text-[var(--muted-foreground)]">22mm 销入 U 槽</div>
+            </button>
+            <button data-step="4" class="stepBtn px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-left">
+              <div class="font-semibold">4. 装弧形刀片</div>
+              <div class="text-[var(--muted-foreground)]">锁齿入刀根锁窗</div>
+            </button>
+            <button data-step="5" class="stepBtn px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-left">
+              <div class="font-semibold">5. 盖主壳锁紧</div>
+              <div class="text-[var(--muted-foreground)]">压紧转轴两端</div>
+            </button>
+          </div>
+          <div id="stepDetail" class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] leading-relaxed">
+            点击上方任意拼装步骤，或在右侧面板自由切换各零件的【实体 / 半透明 / 隐藏】状态。亮青色圆柱即 <strong class="text-[var(--foreground)]">Ø1.75 mm × 22 mm 转轴销</strong>，它穿过跷跷板卡簧中心孔并平卧在中隔板 U 型槽内，合盖后由主刀道外壳内侧的两个小凸台压紧两端定位。
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 4 cols: Per-Part Transparency Controls + Legend -->
+      <div class="lg:col-span-4 space-y-3">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">分层透明度控制</h2>
+            <button id="btnAllGhost" class="text-xs text-[var(--link)] hover:underline">壳体全半透</button>
+          </div>
+
+          <div id="partControls" class="space-y-2 text-xs"></div>
+
+          <!-- Global Translucent Opacity Slider -->
+          <div class="pt-2 border-t border-[var(--border)] space-y-1 text-xs">
+            <div class="flex justify-between">
+              <span class="text-[var(--muted-foreground)]">半透明不透明度</span>
+              <span id="valAlpha" class="font-mono tabular-nums">26%</span>
+            </div>
+            <input id="sliderAlpha" type="range" min="8" max="65" step="2" value="26" class="w-full accent-[var(--primary)]" />
+          </div>
+        </div>
+
+        <!-- Hardware & Pivot Principle Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2.5 text-xs">
+          <h2 class="text-sm font-semibold">转轴与五金配合原理</h2>
+          <ul class="space-y-2 text-[var(--muted-foreground)] leading-relaxed">
+            <li class="flex gap-2">
+              <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0" style="background:#06b6d4"></span>
+              <span><strong class="text-[var(--foreground)]">转轴销（22 mm）</strong>：沿 Y 轴穿过卡簧孔并卧于中隔板 U 槽内，受刀片回推力时承受双剪力，**两端由主外壳凸台压住**，不挡双刀滑道。</span>
+            </li>
+            <li class="flex gap-2">
+              <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0" style="background:#f59e0b"></span>
+              <span><strong class="text-[var(--foreground)]">跷跷板卡簧锁</strong>：尾槽挂在副壳锚柱上；展开时前齿弹入刀根锁窗（+12.5°）；副刀插入副鞘时压平后凸轮（0°）实现无阻力解锁。</span>
+            </li>
+            <li class="flex gap-2">
+              <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0" style="background:#eab308"></span>
+              <span><strong class="text-[var(--foreground)]">6× M2×2×3 铜热熔螺母 + 6× M2×5 平头（Ø5mm）</strong>：正面护手双耳 + 尾中 3 颗、背面错位 3 颗；外壳沉孔已扩至 <strong class="text-[var(--foreground)]">Ø5.5 mm</strong>，完美隐藏 5 mm 宽螺帽，旋入中隔板 2.75 mm 不顶穿。</span>
+            </li>
+            <li class="flex gap-2">
+              <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0" style="background:#fb7185"></span>
+              <span><strong class="text-[var(--foreground)]">4× M1.4×6 自攻螺丝</strong>：主壳 2 颗锁中段防晃、副壳 2 颗紧固弹簧根部与底边，沉孔 Ø3.4 mm，自攻入中隔板 Ø1.2 mm 底孔。</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Exact CAD Parameters (1:1 mirror of updated cad/params.scad — Ø5.5mm M2!)
+    // =========================================================================
+    const P = {
+      L_H: 96.0, H_W: 28.8, T_SEPT: 3.4, T_CHAN: 3.7, T_WALL: 3.0,
+      Z_SEPT_P: 1.7, Z_SEPT_N: -1.7, Z_CHAN_P: 5.4, Z_CHAN_N: -5.4,
+      Z_OUTER_P: 8.4, Z_OUTER_N: -8.4,
+      L_B: 148.0, B_W: 15.6, B_T: 3.1, TANG_L: 12.0, TANG_W: 19.2,
+      X_REAR_CL: -82.0, S_TRAVEL: 54.0, X_TIP_CL: 66.0, X_TIP_OP: 120.0,
+      X_PIVOT: -32.0, PIN_LEN: 22.0, PIN_R: 0.95,
+      LOCK_H: 5.2, LOCK_ANG: 12.5,
+      X_TOOTH_0: -22.7, X_TOOTH_1: -17.6, X_CAM_0: -44.5, X_CAM_1: -38.5,
+      X_SPR_ANCH: -76.0, WIN_X0: 4.2, WIN_X1: 11.8,
+      M2_OWN: [[-4.6, 13.8], [-4.6, -13.8], [-91.2, 0.0]],
+      M2_COMP: [[-11.8, 12.4], [-11.8, -12.4], [-85.6, 0.0]],
+      M14_OWN: [[-24.5, 12.1], [-24.5, -12.1]],
+      M14_COMP: [[-75.5, 12.1], [-52.0, -12.1]],
+    };
+
+    // Per-part visibility modes: 'solid' | 'ghost' | 'hide'
+    const PARTS = [
+      { id: "own",      name: "主刀道外壳 (+Z Own)",     color: "#475569", mode: "ghost" },
+      { id: "septum",   name: "中隔板 (Septum)",          color: "#94a3b8", mode: "ghost" },
+      { id: "comp",     name: "副刀鞘外壳 (-Z Comp)",     color: "#334155", mode: "ghost" },
+      { id: "blade",    name: "弧形短太刀片 (Blade)",     color: "#38bdf8", mode: "solid" },
+      { id: "rocker",   name: "跷跷板卡簧锁 (Rocker)",    color: "#f59e0b", mode: "solid" },
+      { id: "pivot",    name: "★ 转轴销 (22mm 耗材/钢销)", color: "#06b6d4", mode: "solid" },
+      { id: "hardware", name: "★ 五金 (M2热熔/M2×5/M1.4)", color: "#eab308", mode: "solid" },
+    ];
+
+    const state = {
+      explode: 0.35,
+      pullD: 132,
+      ghostAlpha: 0.26,
+      showLabels: true,
+      showDual: false,
+      animating: false,
+      animDir: -1,
+      yaw: -0.52,
+      pitch: 0.42,
+      zoom: 1.12,
+      panX: 0,
+      panY: 0,
+    };
+
+    // Sculpted Tanto Hilt 2D Silhouette (mirrors updated handle_2d_base() for Ø5.5mm M2!)
+    const HILT_POLY = [
+      [  0.0,  14.4], [ -1.4,  17.0], [ -4.6,  18.3], [ -8.4,  17.2],
+      [-11.8,  16.7], [-16.8,  14.3], [-45.0,  14.2], [-80.0,  14.2],
+      [-88.0,  13.5], [-92.5,  11.6], [-95.0,   8.4], [-96.0,   4.2],
+      [-96.0,  -4.2], [-95.0,  -8.4], [-92.5, -11.6], [-88.0, -13.5],
+      [-80.0, -14.2], [-45.0, -14.2], [-16.8, -14.3], [-11.8, -16.7],
+      [ -8.4, -17.2], [ -4.6, -18.3], [ -1.4, -17.0], [  0.0, -14.4],
+    ];
+
+    function getBladePoly(bx0) {
+      return [
+        [bx0 + 10.0,  5.6], [bx0 + 34.0,  5.6], [bx0 + 55.0,  6.1],
+        [bx0 + 78.0,  6.7], [bx0 + 102.0, 7.3], [bx0 + 118.0, 7.65],
+        [bx0 + 129.0, 7.65], [bx0 + 131.3, 6.35], [bx0 + 132.7, 6.35],
+        [bx0 + 134.0, 7.65], [bx0 + 146.2, 7.65], [bx0 + 148.0, 6.1],
+        [bx0 + 147.4, 4.8], [bx0 + 130.0, -4.6], [bx0 + 108.0, -6.2],
+        [bx0 + 84.0, -7.2], [bx0 + 62.0, -7.7], [bx0 + 48.0, -7.8],
+        [bx0 + 42.5, -5.2], [bx0 + 10.0, -5.2],
+      ];
+    }
+
+    // Build Part Control UI
+    const partControlsEl = document.getElementById("partControls");
+    function renderPartControls() {
+      partControlsEl.innerHTML = "";
+      for (const p of PARTS) {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 p-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)]";
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:${p.color}"></span>
+            <span class="truncate font-medium">${p.name}</span>
+          </div>
+          <div class="flex rounded-md overflow-hidden border border-[var(--border)] shrink-0">
+            ${["solid", "ghost", "hide"].map(m => {
+              const lbl = m === "solid" ? "实体" : (m === "ghost" ? "半透" : "隐藏");
+              const active = p.mode === m;
+              return `<button data-pid="${p.id}" data-mode="${m}" class="px-2 py-0.5 text-xs transition ${
+                active
+                  ? "bg-[var(--primary)] text-[var(--primary-foreground)] font-medium"
+                  : "bg-[var(--card)] text-[var(--muted-foreground)] hover:bg-[var(--accent)]"
+              }">${lbl}</button>`;
+            }).join("")}
+          </div>
+        `;
+        partControlsEl.appendChild(row);
+      }
+      partControlsEl.querySelectorAll("button[data-pid]").forEach(btn => {
+        btn.onclick = () => {
+          const part = PARTS.find(x => x.id === btn.dataset.pid);
+          if (part) { part.mode = btn.dataset.mode; renderPartControls(); draw(); }
+        };
+      });
+    }
+
+    function setPartModes(map) {
+      for (const p of PARTS) {
+        if (map[p.id]) p.mode = map[p.id];
+      }
+      renderPartControls();
+    }
+
+    function getAlpha(id) {
+      const p = PARTS.find(x => x.id === id);
+      if (!p || p.mode === "hide") return 0;
+      return p.mode === "solid" ? 0.96 : state.ghostAlpha;
+    }
+
+    // =========================================================================
+    // 3D Geometry Builders (Boxes, Extruded Polygons, Cylinders along Y or Z)
+    // =========================================================================
+    function makeBox(x0, x1, y0, y1, z0, z1, color, alpha, tf, stroke = null) {
+      const c = [
+        [x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],
+        [x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],
+      ].map(p => tf ? tf(p) : p);
+      const idx = [[0,3,2,1],[4,5,6,7],[0,1,5,4],[2,3,7,6],[0,4,7,3],[1,2,6,5]];
+      return idx.map(f => ({ pts: f.map(i => c[i]), color, alpha, stroke }));
+    }
+
+    function makeExtrudeZ(poly, z0, z1, color, alpha, tf, stroke = null) {
+      const n = poly.length;
+      const bot = poly.map(([x,y]) => tf ? tf([x,y,z0]) : [x,y,z0]);
+      const top = poly.map(([x,y]) => tf ? tf([x,y,z1]) : [x,y,z1]);
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        out.push({ pts: [bot[i], bot[j], top[j], top[i]], color, alpha, stroke });
+      }
+      out.push({ pts: [...top], color, alpha, stroke });
+      out.push({ pts: [...bot].reverse(), color, alpha, stroke });
+      return out;
+    }
+
+    // Cylinder along Y axis (for Pivot Pin!)
+    function makeCylinderY(cx, cz, y0, y1, r, segs, color, alpha, tf, stroke = null) {
+      const bot = [], top = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const x = cx + Math.cos(a) * r;
+        const z = cz + Math.sin(a) * r;
+        bot.push(tf ? tf([x, y0, z]) : [x, y0, z]);
+        top.push(tf ? tf([x, y1, z]) : [x, y1, z]);
+      }
+      const out = [];
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        out.push({ pts: [bot[i], bot[j], top[j], top[i]], color, alpha, stroke });
+      }
+      out.push({ pts: [...top], color, alpha, stroke });
+      out.push({ pts: [...bot].reverse(), color, alpha, stroke });
+      return out;
+    }
+
+    // Cylinder along Z axis (for M2 Heat-Set Inserts, M2x5 Screws, M1.4x6 Screws!)
+    function makeCylinderZ(cx, cy, z0, z1, r, segs, color, alpha, tf, stroke = null) {
+      const poly = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        poly.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+      }
+      return makeExtrudeZ(poly, z0, z1, color, alpha, tf, stroke);
+    }
+
+    function shadeHex(hex, f) {
+      const c = parseInt(hex.slice(1), 16);
+      const r = Math.min(255, Math.max(0, Math.round(((c >> 16) & 255) * f)));
+      const g = Math.min(255, Math.max(0, Math.round(((c >> 8) & 255) * f)));
+      const b = Math.min(255, Math.max(0, Math.round((c & 255) * f)));
+      return `rgb(${r},${g},${b})`;
+    }
+
+    // Build all 3D geometry & guide lines for one knife unit
+    function buildUnit(ext, lockAng, isB, dxB, e, faces, lines, labels) {
+      const tf = (pt) => {
+        let [x, y, z] = pt;
+        if (isB) { x = -x + dxB; z = -z; }
+        return [x, y, z];
+      };
+
+      // Explode offsets along local Z (layer-by-layer sandwich!)
+      const dzComp     = -e * 30;
+      const dzSept     =  0;
+      const dzRocker   =  e * 10;
+      const dzPivot    =  e * 15;
+      const dzBlade    =  e * 28;
+      const dzOwn      =  e * 48;
+      const dzScrOwn   =  e * 64;
+      const dzScrComp  = -e * 46;
+
+      const aOwn   = getAlpha("own");
+      const aSept  = getAlpha("septum");
+      const aComp  = getAlpha("comp");
+      const aBlade = getAlpha("blade");
+      const aRock  = getAlpha("rocker");
+      const aPivot = getAlpha("pivot");
+      const aHw    = getAlpha("hardware");
+
+      const cOwn  = isB ? "#2563eb" : "#475569";
+      const cComp = isB ? "#1e40af" : "#334155";
+      const cBld  = isB ? "#a78bfa" : "#38bdf8";
+
+      // 1. Companion Shell (-Z) + Rocker Spring Anchor Boss
+      if (aComp > 0) {
+        faces.push(...makeExtrudeZ(HILT_POLY, P.Z_OUTER_N + dzComp, P.Z_SEPT_N + dzComp, cComp, aComp, tf));
+        // Anchor boss rising from -1.7 to +0.4 at X_SPR_ANCH (-76)
+        faces.push(...makeBox(P.X_SPR_ANCH - 1.2, P.X_SPR_ANCH + 1.2, -2.2, 2.2, P.Z_SEPT_N + dzComp, 0.4 + dzComp, "#ec4899", Math.min(1, aComp + 0.35), tf));
+      }
+
+      // 2. Central Septum (Z in [-1.7, +1.7]) + Pivot U-Trench indicator
+      if (aSept > 0) {
+        faces.push(...makeExtrudeZ(HILT_POLY, P.Z_SEPT_N + dzSept, P.Z_SEPT_P + dzSept, "#94a3b8", aSept, tf));
+        // Highlight U-trench slot along Y at X_PIVOT
+        faces.push(...makeBox(P.X_PIVOT - 1.1, P.X_PIVOT + 1.1, -11.3, 11.3, -1.05 + dzSept, P.Z_SEPT_P + dzSept, "#0e7490", Math.min(0.85, aSept + 0.2), tf));
+      }
+
+      // 3. Rocker Lock + Compliant Leaf Spring
+      const rad = (lockAng * Math.PI) / 180;
+      const cosA = Math.cos(rad), sinA = Math.sin(rad);
+      const tfRock = (pt) => {
+        const rx = pt[0] * cosA - pt[2] * sinA + P.X_PIVOT;
+        const rz = pt[0] * sinA + pt[2] * cosA + dzRocker;
+        return tf([rx, pt[1], rz]);
+      };
+      if (aRock > 0) {
+        const rCol = lockAng > 10 ? "#22c55e" : "#f59e0b";
+        faces.push(...makeBox(-12.5, 14.4, -2.6, 2.6, -1.1, 1.1, rCol, aRock, tfRock));
+        faces.push(...makeBox(9.3, 14.4, -2.6, 2.6, 0.4, 1.55, rCol, aRock, tfRock));
+        faces.push(...makeBox(-12.5, -6.5, -2.6, 2.6, -1.8, -0.5, rCol, aRock, tfRock));
+        // Leaf spring + anchor tail
+        faces.push(...makeBox(P.X_SPR_ANCH - 2.6, P.X_CAM_0, -2.2, 2.2, -0.65 + dzRocker, 0.65 + dzRocker, "#ec4899", aRock, tf));
+      }
+
+      // 4. ★ PIVOT SHAFT (转轴销: 1.75 mm filament / steel pin, L=22 mm along Y!)
+      if (aPivot > 0) {
+        faces.push(...makeCylinderY(P.X_PIVOT, dzPivot, -P.PIN_LEN/2, P.PIN_LEN/2, P.PIN_R, 12, "#06b6d4", aPivot, tf, "#ecfeff"));
+        // Explode alignment dashed line connecting pivot pin -> rocker -> septum U-trench -> own shell pin bosses
+        if (e > 0.04) {
+          lines.push({ a: tf([P.X_PIVOT, 10.6, dzSept]), b: tf([P.X_PIVOT, 10.6, dzOwn + 1.0]), color: "#06b6d4" });
+          lines.push({ a: tf([P.X_PIVOT, -10.6, dzSept]), b: tf([P.X_PIVOT, -10.6, dzOwn + 1.0]), color: "#06b6d4" });
+        }
+      }
+
+      // 5. Curved Short Tanto Blade (+Z Own Channel)
+      if (aBlade > 0) {
+        const bx0 = P.X_REAR_CL + ext;
+        const bz0 = P.Z_SEPT_P + 0.3 + dzBlade;
+        const bz1 = bz0 + P.B_T;
+        faces.push(...makeBox(bx0, bx0 + P.TANG_L, 3.0, P.TANG_W/2, bz0, bz1, cBld, aBlade, tf));
+        faces.push(...makeBox(bx0, bx0 + P.TANG_L, -P.TANG_W/2, -3.0, bz0, bz1, cBld, aBlade, tf));
+        faces.push(...makeBox(bx0, bx0 + P.WIN_X0, -3.0, 3.0, bz0, bz1, cBld, aBlade, tf));
+        faces.push(...makeExtrudeZ(getBladePoly(bx0), bz0, bz1, cBld, aBlade, tf));
+        faces.push(...makeBox(bx0 + 24, bx0 + 112, 1.1, 3.5, bz1, bz1 + 0.18, "#1e293b", Math.min(0.7, aBlade), tf));
+      }
+
+      // 6. Own Shell (+Z) + Pin-Clamping Bosses!
+      if (aOwn > 0) {
+        faces.push(...makeExtrudeZ(HILT_POLY, P.Z_SEPT_P + dzOwn, P.Z_OUTER_P + dzOwn, cOwn, aOwn, tf));
+        // Pin-clamping bosses on inner side of Own Shell pressing both ends of Pivot Shaft!
+        faces.push(...makeBox(P.X_PIVOT - 0.9, P.X_PIVOT + 0.9, 10.1, 11.2, 0.7 + dzOwn, P.Z_SEPT_P + dzOwn, "#22d3ee", Math.min(1, aOwn + 0.35), tf));
+        faces.push(...makeBox(P.X_PIVOT - 0.9, P.X_PIVOT + 0.9, -11.2, -10.1, 0.7 + dzOwn, P.Z_SEPT_P + dzOwn, "#22d3ee", Math.min(1, aOwn + 0.35), tf));
+      }
+
+      // 7. ★ Hardware: 6x Brass M2x2x3 Heat-Set Inserts + 6x Ø5mm M2x5 Flat-Head Screws + 4x M1.4x6 Self-Tapping
+      if (aHw > 0) {
+        // 3x Own-side M2 inserts (in septum) + 3x Ø5mm M2x5 flat-head screws (from +Z)
+        for (const [x, y] of P.M2_OWN) {
+          // Brass M2x2x3 heat-set insert pressed flush into +Z face of septum
+          faces.push(...makeCylinderZ(x, y, P.Z_SEPT_P - 2.2 + dzSept, P.Z_SEPT_P + dzSept, 1.5, 10, "#eab308", aHw, tf));
+          // Silver M2x5 flat-head screw (Ø5.0 mm wide head + Ø2.0 mm shank!)
+          faces.push(...makeCylinderZ(x, y, 4.0 + dzScrOwn, 5.2 + dzScrOwn, 2.5, 12, "#e2e8f0", aHw, tf));
+          faces.push(...makeCylinderZ(x, y, -0.8 + dzScrOwn, 4.0 + dzScrOwn, 1.0, 8, "#cbd5e1", aHw, tf));
+          if (e > 0.04) lines.push({ a: tf([x, y, P.Z_SEPT_P + dzSept]), b: tf([x, y, 4.0 + dzScrOwn]), color: "#eab308" });
+        }
+        // 3x Comp-side staggered M2 inserts (in septum) + 3x Ø5mm M2x5 screws (from -Z)
+        for (const [x, y] of P.M2_COMP) {
+          faces.push(...makeCylinderZ(x, y, P.Z_SEPT_N + dzSept, P.Z_SEPT_N + 2.2 + dzSept, 1.5, 10, "#ca8a04", aHw, tf));
+          faces.push(...makeCylinderZ(x, y, -5.2 + dzScrComp, -4.0 + dzScrComp, 2.5, 12, "#cbd5e1", aHw, tf));
+          faces.push(...makeCylinderZ(x, y, -4.0 + dzScrComp, 0.8 + dzScrComp, 1.0, 8, "#94a3b8", aHw, tf));
+          if (e > 0.04) lines.push({ a: tf([x, y, P.Z_SEPT_N + dzSept]), b: tf([x, y, -4.0 + dzScrComp]), color: "#ca8a04" });
+        }
+        // 2x Own-side M1.4x6 self-tapping screws
+        for (const [x, y] of P.M14_OWN) {
+          faces.push(...makeCylinderZ(x, y, 4.6 + dzScrOwn, 5.5 + dzScrOwn, 1.4, 8, "#fb7185", aHw, tf));
+          faces.push(...makeCylinderZ(x, y, -1.4 + dzScrOwn, 4.6 + dzScrOwn, 0.7, 6, "#f43f5e", aHw, tf));
+          if (e > 0.04) lines.push({ a: tf([x, y, P.Z_SEPT_P + dzSept]), b: tf([x, y, 4.6 + dzScrOwn]), color: "#fb7185" });
+        }
+        // 2x Comp-side M1.4x6 self-tapping screws
+        for (const [x, y] of P.M14_COMP) {
+          faces.push(...makeCylinderZ(x, y, -5.5 + dzScrComp, -4.6 + dzScrComp, 1.4, 8, "#fb7185", aHw, tf));
+          faces.push(...makeCylinderZ(x, y, -4.6 + dzScrComp, 1.4 + dzScrComp, 0.7, 6, "#f43f5e", aHw, tf));
+          if (e > 0.04) lines.push({ a: tf([x, y, P.Z_SEPT_N + dzSept]), b: tf([x, y, -4.6 + dzScrComp]), color: "#fb7185" });
+        }
+      }
+
+      // 3D Callout Labels (Knife A only so canvas stays crisp & readable)
+      if (!isB && state.showLabels) {
+        if (aPivot > 0) labels.push({ pt: tf([P.X_PIVOT, 11.2, dzPivot]), text: "转轴销 (Ø1.75×22mm)", color: "#06b6d4", ox: 10, oy: -28 });
+        if (aRock > 0) {
+          labels.push({ pt: tf([-20.0, 0, 3.0 + dzRocker]), text: "跷跷板锁齿 (+12.5°锁死)", color: "#22c55e", ox: 18, oy: -20 });
+          labels.push({ pt: tf([-42.0, 0, -2.5 + dzRocker]), text: "解锁凸轮 (副刀顶开)", color: "#f59e0b", ox: -16, oy: 26 });
+          labels.push({ pt: tf([P.X_SPR_ANCH, 0, dzRocker]), text: "弹簧锚柱", color: "#ec4899", ox: -24, oy: 20 });
+        }
+        if (aHw > 0) {
+          labels.push({ pt: tf([-4.6, 13.8, 5.2 + dzScrOwn]), text: "M2×5 平头 (Ø5mm大帽)", color: "#eab308", ox: 16, oy: -18 });
+          labels.push({ pt: tf([-24.5, -12.1, 5.2 + dzScrOwn]), text: "M1.4×6 自攻", color: "#fb7185", ox: 12, oy: 24 });
+        }
+      }
+    }
+
+    // =========================================================================
+    // Render Loop
+    // =========================================================================
+    const canvas = document.getElementById("canvas3d");
+    function draw() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(10, Math.round(rect.width));
+      const h = Math.max(10, Math.round(rect.height));
+      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const isLight = document.documentElement.classList.contains("light");
+      const ext = Math.min(state.pullD, P.S_TRAVEL);
+      const xB_tip = state.pullD - (P.X_REAR_CL + ext + P.L_B);
+      let lockAng = 0;
+      if (!state.showDual) {
+        lockAng = state.pullD >= P.S_TRAVEL ? P.LOCK_ANG : 0;
+      } else if (xB_tip > P.X_CAM_0) {
+        lockAng = Math.min(1, Math.max(0, (xB_tip - P.X_CAM_0) / (P.X_CAM_1 - P.X_CAM_0))) * P.LOCK_ANG;
+      }
+
+      const faces = [], lines = [], labels = [];
+      buildUnit(ext, lockAng, false, 0, state.explode, faces, lines, labels);
+      if (state.showDual) {
+        buildUnit(ext, lockAng, true, state.pullD, state.explode * 0.4, faces, lines, labels);
+      }
+
+      const cxWorld = state.showDual ? state.pullD * 0.5 : -20;
+      const cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+      const cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+      const dist = 340 / state.zoom;
+      const fov = Math.min(w, h) * 1.18;
+
+      function project(p) {
+        const x = p[0] - cxWorld;
+        const y = p[1];
+        const z = p[2];
+        const x1 = x * cy + z * sy;
+        const z1 = -x * sy + z * cy;
+        const y2 = y * cp - z1 * sp;
+        const z2 = y * sp + z1 * cp;
+        const persp = fov / (dist - z2);
+        return { sx: w / 2 + x1 * persp + state.panX, sy: h / 2 - y2 * persp + state.panY, z: z2, vx: x1, vy: y2, vz: z2 };
+      }
+
+      // Draw dashed alignment guide lines first
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.2;
+      for (const ln of lines) {
+        const pa = project(ln.a), pb = project(ln.b);
+        ctx.strokeStyle = ln.color;
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath(); ctx.moveTo(pa.sx, pa.sy); ctx.lineTo(pb.sx, pb.sy); ctx.stroke();
+      }
+      ctx.restore();
+
+      const lx = 0.4, ly = 0.65, lz = 0.64;
+      const projected = faces.map(f => {
+        const pts = f.pts.map(project);
+        let sumZ = 0;
+        for (let i = 0; i < pts.length; i++) sumZ += pts[i].z;
+        const avgZ = sumZ / pts.length;
+        const ux = pts[1].vx - pts[0].vx, uy = pts[1].vy - pts[0].vy, uz = pts[1].vz - pts[0].vz;
+        const vx = pts[2].vx - pts[0].vx, vy = pts[2].vy - pts[0].vy, vz = pts[2].vz - pts[0].vz;
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const nlen = Math.hypot(nx, ny, nz) || 1;
+        nx /= nlen; ny /= nlen; nz /= nlen;
+        const dot = Math.abs(nx * lx + ny * ly + nz * lz);
+        const shade = 0.50 + 0.56 * dot;
+        return { pts, avgZ, fill: shadeHex(f.color, shade), alpha: f.alpha, stroke: f.stroke };
+      });
+      projected.sort((a, b) => a.avgZ - b.avgZ);
+
+      for (const f of projected) {
+        ctx.save();
+        ctx.globalAlpha = f.alpha;
+        ctx.beginPath();
+        ctx.moveTo(f.pts[0].sx, f.pts[0].sy);
+        for (let i = 1; i < f.pts.length; i++) ctx.lineTo(f.pts[i].sx, f.pts[i].sy);
+        ctx.closePath();
+        ctx.fillStyle = f.fill;
+        ctx.fill();
+        ctx.strokeStyle = f.stroke || (isLight ? "rgba(15,23,42,0.18)" : "rgba(248,250,252,0.18)");
+        ctx.lineWidth = f.stroke ? 1.1 : 0.65;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw crisp 3D callout labels on top
+      ctx.font = "600 12px system-ui, sans-serif";
+      for (const lb of labels) {
+        const p = project(lb.pt);
+        const tx = p.sx + lb.ox, ty = p.sy + lb.oy;
+        ctx.save();
+        ctx.strokeStyle = lb.color;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(p.sx, p.sy); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.sx, p.sy, 3, 0, Math.PI * 2); ctx.fillStyle = lb.color; ctx.fill();
+        const tw = ctx.measureText(lb.text).width + 10;
+        const rx = lb.ox >= 0 ? tx : tx - tw;
+        ctx.fillStyle = isLight ? "rgba(255,255,255,0.88)" : "rgba(15,23,42,0.88)";
+        ctx.strokeStyle = lb.color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(rx, ty - 10, tw, 20, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isLight ? "#0f172a" : "#f8fafc";
+        ctx.fillText(lb.text, rx + 5, ty + 4);
+        ctx.restore();
+      }
+
+      document.getElementById("valExplode").textContent = `${Math.round(state.explode * 100)}%`;
+      document.getElementById("valPull").textContent = lockAng > 10 ? `展开锁死 (+${lockAng.toFixed(1)}°)` : `滑动解锁 (${ext.toFixed(0)}/54 mm)`;
+      document.getElementById("valAlpha").textContent = `${Math.round(state.ghostAlpha * 100)}%`;
+    }
+
+    // Presets & Step-by-Step Assembly Wizard
+    const STEP_INFO = {
+      1: {
+        title: "第 1 步：向中隔板正反交错压入 6 颗 M2×2×3 铜热熔螺母",
+        desc: "中隔板 (+Z 正面带转轴 U 槽) 压入 3 颗（前端双护手耳 + 刀尾居中）；背面 (-Z 纯平面) 交错压入 3 颗（前领肩 + 尾中居中）。中段 4 个 Ø1.2 mm 细孔留给 M1.4 自攻，切勿压螺母！",
+        modes: { own: "hide", septum: "solid", comp: "hide", blade: "hide", rocker: "hide", pivot: "hide", hardware: "solid" },
+        explode: 0.15, dual: false, yaw: -0.32, pitch: 0.35, zoom: 1.25,
+      },
+      2: {
+        title: "第 2 步：固定副刀鞘外壳 (-Z) 到中隔板",
+        desc: "将压好螺母的中隔板贴合到副刀鞘外壳上（确认副壳后部粉色【弹簧锚柱】穿过隔板窗口），从副壳背面拧入 3 颗 M2×5（Ø5mm 大帽沉孔已扩至 Ø5.5 mm）和 2 颗 M1.4×6 自攻螺丝。",
+        modes: { own: "hide", septum: "ghost", comp: "solid", blade: "hide", rocker: "hide", pivot: "hide", hardware: "solid" },
+        explode: 0.45, dual: false, yaw: -0.75, pitch: -0.38, zoom: 1.15,
+      },
+      3: {
+        title: "第 3 步：穿入 22 mm 转轴销并放入跷跷板卡簧锁",
+        desc: "将 22 mm 长 1.75 mm 耗材（或细钢销）轻松滑过卡簧转轴孔（切勿硬塞胀裂！），尾槽卡在粉色弹簧锚柱上，后凸轮朝下进入副刀鞘，亮青色转轴销平卧进中隔板 U 型槽内。",
+        modes: { own: "hide", septum: "ghost", comp: "ghost", blade: "hide", rocker: "solid", pivot: "solid", hardware: "hide" },
+        explode: 0.18, dual: false, yaw: -0.62, pitch: 0.52, zoom: 1.45,
+      },
+      4: {
+        title: "第 4 步：放入弧形短太刀片，确认锁齿落入刀根锁窗",
+        desc: "将刀片平放于中隔板上方（建议先置于展开位置），肉眼确认绿色跷跷板锁齿准确落入刀根方形锁窗内，且从刀尖方向回推无法退回。",
+        modes: { own: "hide", septum: "ghost", comp: "ghost", blade: "solid", rocker: "solid", pivot: "solid", hardware: "hide" },
+        explode: 0.12, dual: false, yaw: -0.45, pitch: 0.42, zoom: 1.15,
+      },
+      5: {
+        title: "第 5 步：盖合主刀道外壳 (+Z)，压紧转轴两端并锁螺丝",
+        desc: "盖上主外壳，确认其内侧两个亮青色小凸台正好扣压住 22 mm 转轴销上下两端；拧入正面 3 颗 M2×5 大帽平头螺丝（双护手耳+刀尾居中）与中段 2 颗 M1.4×6 自攻螺丝即完成！",
+        modes: { own: "ghost", septum: "ghost", comp: "ghost", blade: "solid", rocker: "solid", pivot: "solid", hardware: "solid" },
+        explode: 0.42, dual: false, yaw: -0.52, pitch: 0.42, zoom: 1.12,
+      },
+    };
+
+    document.querySelectorAll(".stepBtn").forEach(btn => {
+      btn.onclick = () => {
+        const s = STEP_INFO[btn.dataset.step];
+        if (!s) return;
+        setPartModes(s.modes);
+        state.explode = s.explode;
+        state.showDual = s.dual;
+        state.yaw = s.yaw; state.pitch = s.pitch; state.zoom = s.zoom;
+        document.getElementById("sliderExplode").value = Math.round(s.explode * 100);
+        document.getElementById("chkDual").checked = s.dual;
+        document.getElementById("hudPhase").textContent = s.title;
+        document.getElementById("stepDetail").innerHTML = `<strong class="text-[var(--foreground)]">${s.title}：</strong>${s.desc}`;
+        draw();
+      };
+    });
+
+    document.getElementById("presetPivot").onclick = () => {
+      setPartModes({ own: "ghost", septum: "ghost", comp: "ghost", blade: "ghost", rocker: "solid", pivot: "solid", hardware: "hide" });
+      state.explode = 0.08; state.showDual = false; state.yaw = -0.65; state.pitch = 0.55; state.zoom = 1.48;
+      document.getElementById("sliderExplode").value = 8;
+      document.getElementById("chkDual").checked = false;
+      document.getElementById("hudPhase").textContent = "透视特写 · 亮青色转轴销支承跷跷板卡簧";
+      draw();
+    };
+    document.getElementById("presetExplode").onclick = () => {
+      setPartModes({ own: "solid", septum: "solid", comp: "solid", blade: "solid", rocker: "solid", pivot: "solid", hardware: "solid" });
+      state.explode = 0.85; state.showDual = false; state.yaw = -0.72; state.pitch = 0.45; state.zoom = 0.96;
+      document.getElementById("sliderExplode").value = 85;
+      document.getElementById("chkDual").checked = false;
+      document.getElementById("hudPhase").textContent = "3D 爆炸拼装图 · 含 6×M2热熔 + 6×M2(Ø5mm) + 4×M1.4 + 转轴";
+      draw();
+    };
+    document.getElementById("presetDual").onclick = () => {
+      setPartModes({ own: "ghost", septum: "ghost", comp: "ghost", blade: "solid", rocker: "solid", pivot: "solid", hardware: "hide" });
+      state.explode = 0.0; state.showDual = true; state.pullD = 40; state.yaw = -0.30; state.pitch = 0.68; state.zoom = 0.92;
+      document.getElementById("sliderExplode").value = 0;
+      document.getElementById("sliderPull").value = 40;
+      document.getElementById("chkDual").checked = true;
+      document.getElementById("hudPhase").textContent = "双刀互解锁原理 · 拖动下方行程滑块观察副刀顶开卡簧";
+      draw();
+    };
+    document.getElementById("presetSolid").onclick = () => {
+      setPartModes({ own: "solid", septum: "solid", comp: "solid", blade: "solid", rocker: "solid", pivot: "solid", hardware: "solid" });
+      state.explode = 0.0; state.showDual = false; state.pullD = 132; state.yaw = -0.35; state.pitch = 0.32; state.zoom = 1.15;
+      document.getElementById("sliderExplode").value = 0;
+      document.getElementById("sliderPull").value = 132;
+      document.getElementById("chkDual").checked = false;
+      document.getElementById("hudPhase").textContent = "成品实体外观 · 已适配 Ø5mm 大帽 M2 螺丝";
+      draw();
+    };
+    document.getElementById("btnAllGhost").onclick = () => {
+      setPartModes({ own: "ghost", septum: "ghost", comp: "ghost", blade: "solid", rocker: "solid", pivot: "solid", hardware: "solid" });
+      draw();
+    };
+
+    document.querySelectorAll(".camBtn").forEach(btn => {
+      btn.onclick = () => {
+        const c = btn.dataset.cam;
+        if (c === "iso")   { state.yaw = -0.52; state.pitch = 0.42; state.zoom = 1.12; }
+        if (c === "pivot") { state.yaw = -0.68; state.pitch = 0.58; state.zoom = 1.55; }
+        if (c === "top")   { state.yaw = 0.0;   state.pitch = 1.38; state.zoom = 1.15; }
+        if (c === "side")  { state.yaw = 0.0;   state.pitch = 0.0;  state.zoom = 1.15; }
+        draw();
+      };
+    });
+
+    document.getElementById("sliderExplode").oninput = (e) => { state.explode = e.target.value / 100; draw(); };
+    document.getElementById("sliderPull").oninput = (e) => { state.animating = false; document.getElementById("btnAnim").textContent = "▶ 演示"; state.pullD = +e.target.value; draw(); };
+    document.getElementById("sliderAlpha").oninput = (e) => { state.ghostAlpha = e.target.value / 100; draw(); };
+    document.getElementById("chkLabels").onchange = (e) => { state.showLabels = e.target.checked; draw(); };
+    document.getElementById("chkDual").onchange = (e) => { state.showDual = e.target.checked; draw(); };
+    document.getElementById("btnAnim").onclick = () => {
+      state.animating = !state.animating;
+      if (state.animating && !state.showDual) {
+        state.showDual = true;
+        document.getElementById("chkDual").checked = true;
+      }
+      document.getElementById("btnAnim").textContent = state.animating ? "⏸ 暂停" : "▶ 演示";
+    };
+
+    // Orbit Drag & Wheel Zoom
+    let dragging = false, lx = 0, ly = 0;
+    canvas.addEventListener("pointerdown", e => { dragging = true; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      state.yaw += (e.clientX - lx) * 0.009;
+      state.pitch = Math.max(-1.45, Math.min(1.45, state.pitch + (e.clientY - ly) * 0.009));
+      lx = e.clientX; ly = e.clientY;
+      draw();
+    });
+    canvas.addEventListener("pointerup", () => { dragging = false; });
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      state.zoom = Math.max(0.55, Math.min(2.6, state.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+      draw();
+    }, { passive: false });
+
+    let lastTs = 0;
+    function tick(ts) {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+      lastTs = ts;
+      if (state.animating) {
+        state.pullD += state.animDir * dt * 38;
+        if (state.pullD >= 132) { state.pullD = 132; state.animDir = -1; }
+        if (state.pullD <= 0) { state.pullD = 0; state.animDir = 1; }
+        document.getElementById("sliderPull").value = Math.round(state.pullD);
+        draw();
+      }
+      requestAnimationFrame(tick);
+    }
+
+    window.addEventListener("resize", draw);
+    window.addEventListener("themechange", draw);
+
+    renderPartControls();
+    draw();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

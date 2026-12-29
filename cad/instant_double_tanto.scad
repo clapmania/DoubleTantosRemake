@@ -19,34 +19,36 @@ PULL_DIST = 0;
 // ----------------------------------------------------------------------------
 module handle_2d_base() {
     union() {
-        // 1. Sleek slim slightly-tapered Katana Tsuka body + rounded rear pommel
+        // 1. Sleek slim slightly-tapered Katana Tsuka body + rounded rear pommel (H_W = 28.8 mm)
         polygon([
-            [  0.0,  14.0],
-            [ -8.0,  14.0],
-            [-45.0,  13.8],
-            [-80.0,  13.8],
-            [-88.0,  13.2],
-            [-92.5,  11.4],
-            [-95.0,   8.2],
-            [-96.0,   4.0],
-            [-96.0,  -4.0],
-            [-95.0,  -8.2],
-            [-92.5, -11.4],
-            [-88.0, -13.2],
-            [-80.0, -13.8],
-            [-45.0, -13.8],
-            [ -8.0, -14.0],
-            [  0.0, -14.0]
+            [  0.0,  14.4],
+            [ -8.0,  14.4],
+            [-45.0,  14.2],
+            [-80.0,  14.2],
+            [-88.0,  13.5],
+            [-92.5,  11.6],
+            [-95.0,   8.4],
+            [-96.0,   4.2],
+            [-96.0,  -4.2],
+            [-95.0,  -8.4],
+            [-92.5, -11.6],
+            [-88.0, -13.5],
+            [-80.0, -14.2],
+            [-45.0, -14.2],
+            [ -8.0, -14.4],
+            [  0.0, -14.4]
         ]);
 
-        // 2. Twin Compact Front Guard Ears (护手耳) housing the 2 front M2x5 screws!
-        //    Matches Marten's photo: crisp rounded ears right at x = -4.2, y = ±13.6
+        // 2. Twin Compact Front Guard Ears + Tapered Fuchi Collar housing Ø5.5 mm M2 pockets!
+        //    - Own guard ear screw at (-4.6, ±13.8) with r=4.5 mm ear (>=1.75 mm outer rim!)
+        //    - Comp collar shoulder screw at (-11.8, ±12.4) with r=4.3 mm flare (>=1.55 mm outer rim!)
         for (sy = [-1, 1]) {
             hull() {
-                translate([-4.2, sy * 13.6]) circle(r = 3.8);
-                translate([-1.8, sy * 14.2]) circle(r = 1.8);
-                translate([-7.2, sy * 12.2]) circle(r = 2.0);
-                translate([-1.5, sy * 10.5]) circle(r = 1.5);
+                translate([ -4.6, sy * 13.8]) circle(r = 4.5);
+                translate([ -1.8, sy * 14.4]) circle(r = 1.8);
+                translate([ -1.5, sy * 10.5]) circle(r = 1.5);
+                translate([-11.8, sy * 12.4]) circle(r = 4.3);
+                translate([-16.5, sy * 12.2]) circle(r = 2.1);
             }
         }
     }
@@ -543,10 +545,10 @@ module print_rocker_lock() {
 // Complete single-knife print plate (fits easily on 180x180 mini bed — print 2 plates!)
 module print_plate_1x() {
     translate([5,   14, 0]) print_blade_trainer();
-    translate([5,   46, 0]) print_handle_shell_own();
-    translate([5,   86, 0]) print_handle_septum();
-    translate([5,  126, 0]) print_handle_shell_comp();
-    translate([108, 60, 0]) print_rocker_lock();
+    translate([5,   48, 0]) print_handle_shell_own();
+    translate([5,   90, 0]) print_handle_septum();
+    translate([5,  132, 0]) print_handle_shell_comp();
+    translate([108, 62, 0]) print_rocker_lock();
 }
 
 // ----------------------------------------------------------------------------

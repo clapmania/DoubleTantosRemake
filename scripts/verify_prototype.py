@@ -207,9 +207,9 @@ ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f
 ax = axes[4]
 ax.set_title("5. X-Y Cutaway (Z = 0.0 mm, Central Septum) — 6× M2×2×3 Heat-Set Inserts (3+3 Staggered) + 4× M1.4×6 Pilots", color="#f8fafc", fontsize=11, fontweight="bold")
 plot_section(ax, m_sept, [0,0,0.0], [0,0,1], (0,1), "#94a3b8", 0.65, 1.0, "Central Septum Plate")
-m2_own = [(-4.2, 13.6), (-4.2, -13.6), (-91.8, 0.0)]
-m2_comp = [(-11.0, 11.2), (-11.0, -11.2), (-86.2, 0.0)]
-m14_all = [(-24.5, 11.9), (-24.5, -11.9), (-75.5, 11.9), (-52.0, -11.9)]
+m2_own = [(-4.6, 13.8), (-4.6, -13.8), (-91.2, 0.0)]
+m2_comp = [(-11.8, 12.4), (-11.8, -12.4), (-85.6, 0.0)]
+m14_all = [(-24.5, 12.1), (-24.5, -12.1), (-75.5, 12.1), (-52.0, -12.1)]
 for x, y in m2_own:
     ax.plot(x, y, "o", color="#38bdf8", markersize=7, fillstyle="none", markeredgewidth=1.8)
 for x, y in m2_comp:

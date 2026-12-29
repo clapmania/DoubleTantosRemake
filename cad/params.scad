@@ -18,8 +18,8 @@ TOL_FIT     = 0.20; // Snug assembly clearance (pins, pockets)
 TOL_LOCK    = 0.35; // Rocker lock tooth / window clearance
 
 // --- Slim Rounded-Oval Tanto Handle Dimensions (Matches Reference Photo!) ---
-L_H         = 96.0; // Handle length (closed baton = 192 mm; ratio 3.43:1)
-H_W         = 28.0; // Slim grip height (y in [-14.0, +14.0]; flares to ±17.6 at guard ears)
+L_H         = 96.0; // Handle length (closed baton = 192 mm; ratio 3.33:1)
+H_W         = 28.8; // Slim grip height (y in [-14.4, +14.4]; flares to ±18.3 at guard ears)
 T_SEPT      = 3.4;  // Central septum thickness (z in [-1.7, +1.7])
 T_CHAN      = 3.7;  // Internal channel depth (each side)
 T_WALL      = 3.0;  // Outer rounded shell thickness (each side)
@@ -87,39 +87,39 @@ DET_DEPTH   = 1.30;  // Detent engagement depth into blade spine notch
 X_DET_CLOSE  = X_REAR_CL + 6.0; // -76.0 mm (engages dimple at x_local = 6.0)
 CL_DET_DEPTH = 0.60;            // Gentle retention (~1.8 N)
 
-// --- Fastener Hardware (Matches Reference Photo's 3-Point Guard-Ear + Pommel Layout!) ---
-// 1. Primary Fasteners: 6x M2x5 flat-head screws + 6x M2x2x3 heat-set inserts per knife
+// --- Fastener Hardware (Updated for Ø5.0 mm Wide M2x5 Screw Heads!) ---
+// 1. Primary Fasteners: 6x M2x5 flat-head screws (up to Ø5.0 mm head) + 6x M2x2x3 heat-set inserts
 //    - Own Side (+Z): 2x Front Guard Ears + 1x Rear Pommel Center (EXACT photo layout!)
-//    - Comp Side (-Z): 2x Front-Neck Shoulders + 1x Rear-Mid Pommel Center (staggered!)
+//    - Comp Side (-Z): 2x Front Collar Shoulders + 1x Rear-Mid Pommel Center (staggered!)
 M2_OWN_POS = [
-    [ -4.2,  13.6],  // Front-top guard ear
-    [ -4.2, -13.6],  // Front-bottom guard ear
-    [-91.8,   0.0]   // Rear pommel center
+    [ -4.6,  13.8],  // Front-top guard ear (Ø5.5 mm pocket, solid 1.75 mm rim!)
+    [ -4.6, -13.8],  // Front-bottom guard ear
+    [-91.2,   0.0]   // Rear pommel center (2.05 mm wall behind Ø5.5 mm pocket!)
 ];
 M2_COMP_POS = [
-    [-11.0,  11.2],  // Front-mid top (ahead of T-lug stop -15.8)
-    [-11.0, -11.2],  // Front-mid bottom
-    [-86.2,   0.0]   // Rear-mid pommel center (staggered 5.6 mm ahead of -91.8)
+    [-11.8,  12.4],  // Front-mid collar shoulder (1.55 mm wall to channel & 1.5 mm outer rim!)
+    [-11.8, -12.4],  // Front-mid bottom collar shoulder
+    [-85.6,   0.0]   // Rear-mid pommel center (staggered 5.6 mm ahead of -91.2)
 ];
 M2_INSERT_D  = 2.75; // Heat-set hole in septum for M2x2x3 (OD 3.0 mm) brass insert
 M2_CLEAR_D   = 2.25; // Clearance bore in shell flange
-M2_HEAD_D    = 4.40; // Recessed pocket & 90-deg countersink top diameter
-M2_FLANGE_T  = 2.50; // Shell flange thickness (z = ±1.7 to ±4.2) -> 2.5 mm into 3.4 mm septum!
+M2_HEAD_D    = 5.50; // Enlarged recessed pocket for Ø5.0 mm wide M2 screw heads (+0.5 mm clearance!)
+M2_FLANGE_T  = 2.50; // Shell flange (z = ±1.7 to ±4.2) -> Ø5.0 head seats at z=±3.95 -> 2.75 mm bite into 3.4 mm septum!
 
 // 2. Secondary Mid-Rail Anti-Flex Fasteners: 4x M1.4x6 self-tapping screws per knife
 M14_OWN_POS = [
-    [-24.5,  11.9],  // Mid-top rail clamp (flanking stop & pivot)
-    [-24.5, -11.9]   // Mid-bottom rail clamp
+    [-24.5,  12.1],  // Mid-top rail clamp (flanking stop & pivot)
+    [-24.5, -12.1]   // Mid-bottom rail clamp
 ];
 M14_COMP_POS = [
-    [-75.5,  11.9],  // Clamps pull-out flexure root tightly to septum
-    [-52.0, -11.9]   // Mid-bottom rail clamp
+    [-75.5,  12.1],  // Clamps pull-out flexure root tightly to septum
+    [-52.0, -12.1]   // Mid-bottom rail clamp
 ];
 M14_PILOT_D  = 1.20; // Self-tapping pilot bore in septum
 M14_CLEAR_D  = 1.65; // Clearance bore in shell flange
-M14_HEAD_D   = 3.10; // Recessed pocket diameter
+M14_HEAD_D   = 3.40; // Enlarged recessed pocket for M1.4 pan/flat heads (+0.6 mm clearance!)
 M14_FLANGE_T = 2.90; // Shell flange thickness (z = ±1.7 to ±4.6) -> 3.1 mm into 3.4 mm septum!
 
 // --- Front Mating Alignment Lugs / Sockets ---
-ALIGN_Y     = 10.6;
-ALIGN_PIN_D = 2.6;
+ALIGN_Y     = 9.6;
+ALIGN_PIN_D = 2.4;
