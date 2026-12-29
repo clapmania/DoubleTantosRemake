@@ -76,9 +76,9 @@ module handle_slab(z0, z1, bevel_top = 0, bevel_bot = 0) {
                 handle_2d(0);
         dz = bevel_top / steps;
         for (i = [0 : steps - 1]) {
-            // Elliptical quarter-circle inset profile (max inset = 1.95 mm -> keeps all screw rims clean!)
+            // Elliptical quarter-circle inset profile (max inset = 1.30 mm -> clean rims on 5.1 mm thin shell!)
             frac = (i + 1) / steps;
-            ins = 1.95 * (1 - sqrt(1 - frac * frac * 0.92));
+            ins = 1.30 * (1 - sqrt(1 - frac * frac * 0.92));
             translate([0, 0, z1 - bevel_top + i * dz])
                 linear_extrude(height = dz + 0.02)
                     handle_2d(ins);
@@ -87,7 +87,7 @@ module handle_slab(z0, z1, bevel_top = 0, bevel_bot = 0) {
         dz = bevel_bot / steps;
         for (i = [0 : steps - 1]) {
             frac = (steps - i) / steps;
-            ins = 1.95 * (1 - sqrt(1 - frac * frac * 0.92));
+            ins = 1.30 * (1 - sqrt(1 - frac * frac * 0.92));
             translate([0, 0, z0 + i * dz])
                 linear_extrude(height = dz + 0.02)
                     handle_2d(ins);
@@ -123,31 +123,21 @@ module blade_2d_profile() {
                 [0.0,           -TANG_W/2 + 0.8]
             ]);
 
-            // 2. Curved-Silhouette Japanese Short Tanto Blade (exact reference photo shape!)
-            //    Strictly inside y in [-7.8, +7.8] so it glides straight inside both handles!
+            // 2. Full-Width Zero-Wobble Japanese Short Tanto Blade (NO narrowing at ricasso/neck!)
+            //    Spans full y in [-7.75, +7.75] (15.50 mm) from tang x=10 all the way to Yokote x=126
+            //    -> only 0.30 mm clearance per side in 16.10 mm handle mouth (eliminates deployed wobble!)
             polygon([
-                // Spine (+Y): starts straight inside handle/ricasso, sweeps gently UPWARD (Sori!)
-                [ 10.0,  5.6],
-                [ 34.0,  5.6],   // Straight ricasso spine
-                [ 55.0,  6.1],
-                [ 78.0,  6.7],
-                [102.0,  7.3],
-                [118.0,  7.65],  // Reaches upper channel envelope for Pull-Out Detent Notch!
-                [146.2,  7.65],  // Straight upper spine across detent notch to tip
+                // Straight full-width spine (+Y = +7.75) from tang to safety Tanto tip
+                [ 10.0,  7.75],
+                [146.2,  7.75],
                 // Safe rounded safety Tanto tip (R ~ 1.4 mm equivalent bevel)
-                [147.6,  7.1],
-                [148.0,  6.1],
-                [147.4,  4.8],
-                // Crisp diagonal Tanto Kissaki (切先, ~52 deg sweep from tip down to Yokote!)
-                [130.0, -4.6],   // Yokote belly corner
-                // Gently curving Japanese Katana cutting edge (convex sweep!)
-                [108.0, -6.2],
-                [ 84.0, -7.2],
-                [ 62.0, -7.7],
-                [ 48.0, -7.8],   // Full blade belly
-                // Signature angled ricasso / choil plunge step from reference photo!
-                [ 42.5, -5.2],   // Crisp ~48 deg step-in into narrow ricasso neck
-                [ 10.0, -5.2]
+                [147.6,  7.10],
+                [148.0,  6.10],
+                [147.4,  4.60],
+                // Crisp diagonal Japanese Short Tanto Kissaki (切先) down to Yokote belly corner
+                [126.0, -7.75],
+                // Straight full-width cutting edge (-Y = -7.75) all the way into handle mouth!
+                [ 10.0, -7.75]
             ]);
         }
 
@@ -161,7 +151,7 @@ module blade_2d_profile() {
         dx_tang   = notch_d / tan(30); // ~2.25 mm
         dx_tip    = notch_d / tan(50); // ~1.09 mm
         flat_half = 0.7;
-        spine_y   = 7.65;
+        spine_y   = 7.75;
         polygon([
             [DET_BLADE_X - flat_half - dx_tang, spine_y + 0.6],
             [DET_BLADE_X - flat_half,           spine_y - notch_d],
@@ -183,42 +173,40 @@ module blade_2d_profile() {
 
 module part_blade_trainer() {
     difference() {
-        // Main extruded curved Short Tanto blade (3.1 mm thick)
+        // Main extruded full-width Short Tanto blade (3.0 mm thick)
         translate([0, 0, -B_T/2])
             linear_extrude(height = B_T)
                 blade_2d_profile();
 
-        // 1. Signature Long Straight Guide Fuller Groove (Bo-Hi) from reference photo!
-        //    Runs straight along spine-side (y = +2.3) from x = 24 to x = 112 (0.45 mm deep each side)
-        translate([24.0, 2.3, B_T/2 - 0.45])
+        // 1. Signature Long Straight Guide Fuller Groove (Bo-Hi)
+        //    Runs straight along spine-side (y = +2.6) from x = 22 to x = 118 (0.42 mm deep each side)
+        translate([22.0, 2.6, B_T/2 - 0.42])
             linear_extrude(height = 1.0)
                 hull() {
                     translate([0, 0]) circle(r = 1.3);
-                    translate([88.0, 0]) circle(r = 1.3);
+                    translate([96.0, 0]) circle(r = 1.3);
                 }
-        translate([24.0, 2.3, -B_T/2 - 0.55])
+        translate([22.0, 2.6, -B_T/2 - 0.58])
             linear_extrude(height = 1.0)
                 hull() {
                     translate([0, 0]) circle(r = 1.3);
-                    translate([88.0, 0]) circle(r = 1.3);
+                    translate([96.0, 0]) circle(r = 1.3);
                 }
 
-        // 2. Crisp Angled Edge Bevels (top +Z wide katana grind, bottom -Z 45 deg bed-safe chamfer)
-        //    Leaves safe >= 1.6 mm blunt flat trainer edge!
-        translate([46.0, -8.2, B_T/2 - 0.75])
-            rotate([0, 0, 2.5])
-                rotate([9.5, 0, 0])
-                    cube([86.0, 5.2, 2.0]);
-        translate([46.0, -8.2, -B_T/2 - 0.90])
-            rotate([0, 0, 2.5])
-                rotate([-45, 0, 0])
-                    cube([86.0, 1.6, 1.6]);
+        // 2. Crisp Angled Edge Bevels starting at x = 34 (6 mm OUTSIDE handle mouth -> full 3.0 mm rail inside mouth!)
+        //    Leaves safe >= 1.65 mm blunt flat trainer edge!
+        translate([34.0, -8.1, B_T/2 - 0.68])
+            rotate([9.0, 0, 0])
+                cube([93.0, 4.8, 2.0]);
+        translate([34.0, -8.1, -B_T/2 - 0.95])
+            rotate([-45, 0, 0])
+                cube([93.0, 1.5, 1.5]);
 
-        // 3. Matching Kissaki bevel along the diagonal Tanto tip (+Z face)
-        translate([129.0, -5.0, B_T/2 - 0.75])
-            rotate([0, 0, 31.0])
-                rotate([9.5, 0, 0])
-                    cube([24.0, 5.2, 2.0]);
+        // 3. Matching Kissaki bevel along the diagonal Tanto tip (+Z face, ~30 deg sweep)
+        translate([125.0, -8.1, B_T/2 - 0.68])
+            rotate([0, 0, 30.0])
+                rotate([9.0, 0, 0])
+                    cube([28.0, 4.8, 2.0]);
     }
 }
 
@@ -367,10 +355,10 @@ module part_handle_shell_own() {
                 // Smooth rounded-oval Katana Tsuka shell with twin front guard ears
                 handle_slab(Z_SEPT_P, Z_OUTER_P, bevel_top = CHAMFER_H);
 
-                // 2x Front Alignment Lugs (z in [+6.4, +8.4] -> flat on bed, clear of guard ear screws!)
+                // 2x Front Alignment Lugs (z in [+5.1, +6.8] -> flat on bed, clear of guard ear screws!)
                 for (sy = [-1, 1]) {
-                    translate([0, sy * ALIGN_Y, Z_OUTER_P - 2.0])
-                        linear_extrude(height = 2.0)
+                    translate([0, sy * ALIGN_Y, Z_OUTER_P - 1.7])
+                        linear_extrude(height = 1.7)
                             polygon([
                                 [-0.5, -1.6],
                                 [ 2.6, -1.1],
@@ -426,14 +414,14 @@ module part_handle_shell_own() {
             }
         }
 
-        // 5. Closed-State Retention Detent Nub protruding +0.60 mm into T-lug track at x = -76.0
+        // 5. Closed-State Retention Detent Nub protruding +0.55 mm into T-lug track at x = -76.0
         translate([X_DET_CLOSE, -(TANG_W/2 + TOL_SLIDE), Z_SEPT_P + 0.3])
             linear_extrude(height = T_CHAN - 0.6)
                 polygon([
-                    [-1.5, -0.3],
-                    [-0.35, CL_DET_DEPTH],
-                    [ 0.35, CL_DET_DEPTH],
-                    [ 1.5, -0.3]
+                    [-1.20, -0.3],
+                    [-0.30, CL_DET_DEPTH - 0.05],
+                    [ 0.30, CL_DET_DEPTH - 0.05],
+                    [ 1.20, -0.3]
                 ]);
     }
 }
@@ -475,10 +463,10 @@ module part_handle_shell_comp() {
             translate([-72.0, beam_y0 - 1.6, Z_CHAN_N - 0.2])
                 cube([6.0, 1.6, T_CHAN + 0.7]);
 
-            // 3. 2x Front Alignment Sockets on outer shell band (z in [-8.5, -6.2])
+            // 3. 2x Front Alignment Sockets on outer shell band (z in [-6.9, -4.8])
             for (sy = [-1, 1]) {
                 translate([0, sy * ALIGN_Y, Z_OUTER_N - 0.2])
-                    linear_extrude(height = 2.5)
+                    linear_extrude(height = 2.2)
                         polygon([
                             [ 0.5, -1.9],
                             [-3.0, -1.4],
@@ -509,9 +497,9 @@ module part_handle_shell_comp() {
         }
 
         // 6. Pull-Out Detent Nub protruding downward into Companion Channel at x = X_DET_COMP (-50.0)
-        //    Blade spine notch floor is at y = 7.65 - 1.30 = +6.35; beam_y0 = +8.10
-        //    -> nub_d = DET_DEPTH + 0.30 = 1.60 puts nub tip at +6.50 (0.15 mm clean seating gap!)
-        nub_d   = DET_DEPTH + 0.30;
+        //    Blade spine notch floor is at y = 7.75 - 1.30 = +6.45; beam_y0 = 7.8 + 0.25 = +8.05
+        //    -> nub_d = DET_DEPTH + 0.20 = 1.50 puts nub tip at +6.55 (0.10 mm clean seating gap!)
+        nub_d   = DET_DEPTH + 0.20;
         dx_deep = nub_d / tan(50);
         dx_out  = nub_d / tan(30);
         translate([X_DET_COMP, beam_y0, Z_CHAN_N + 0.3])

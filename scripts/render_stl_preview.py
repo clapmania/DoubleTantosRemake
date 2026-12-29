@@ -15,15 +15,15 @@ STL_DIR = "/home/antigravity/instant-double-tanto/stl"
 OUT_IMG = "/home/antigravity/instant-double-tanto/verification/tanto_3d_preview.png"
 
 L_H = 96.0
-Z_OUTER_P = 8.4
+Z_OUTER_P = 6.8
 Z_SEPT_N = -1.7
-Z_OUTER_N = -8.4
-B_T = 3.1
+Z_OUTER_N = -6.8
+B_T = 3.0
 LOCK_H = 5.2
 X_PIVOT = -32.0
 X_REAR_CL = -82.0
 S_TRAVEL = 54.0
-Z_BLADE_A = 3.55
+Z_BLADE_A = 3.45
 
 def load_in_handle(name, mat):
     m = trimesh.load(os.path.join(STL_DIR, f"{name}.stl"), force="mesh")

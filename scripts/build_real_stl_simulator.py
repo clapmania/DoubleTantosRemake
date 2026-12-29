@@ -20,10 +20,10 @@ DOCS_OUT = os.path.join(REPO_DIR, "docs", "assembly_3d.html")
 ARTIFACT_OUT = "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/5fd97811-be9e-4ed0-90a2-f545b5bd84ed/tanto_3d_assembly_guide.html"
 
 L_H = 96.0
-Z_OUTER_P = 8.4
+Z_OUTER_P = 6.8
 Z_SEPT_N = -1.7
-Z_OUTER_N = -8.4
-B_T = 3.1
+Z_OUTER_N = -6.8
+B_T = 3.0
 LOCK_H = 5.2
 X_PIVOT = -32.0
 
@@ -132,9 +132,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="flex flex-wrap items-center gap-2">
           <h1 class="text-base sm:text-lg font-bold tracking-tight">双短太刀 · 真实打印 STL 3D 装配与防卡死仿真</h1>
           <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 font-medium">100% 真实 STL 网格 (__TOTAL_TRIS__ 三角面)</span>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30 font-medium">v2.1 跷跷板防卡死修复版</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30 font-medium">v2.2 全宽防晃刀身 · 13.6mm 超薄刀壳</span>
         </div>
-        <p class="text-xs text-[var(--muted-foreground)]">直接加载 <code>stl/*.stl</code> 实测打印几何（含 Ø5.5mm M2沉孔 / 弹性槽 / 血槽 / 新版深凸轮跷跷板）· 鼠标左键旋转 · 右键平移 · 滚轮缩放</p>
+        <p class="text-xs text-[var(--muted-foreground)]">直接加载 <code>stl/*.stl</code> 实测打印几何（全宽 15.5mm 零晃短太刀 / 1.6mm 超薄外壳 / 3.4mm 不变中板 / 新版防卡死跷跷板）· 左键旋转 · 右键平移 · 滚轮缩放</p>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
         <button id="modeDualBtn" class="seg-btn seg-active px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium">双刀联动（合刀/拔刀仿真）</button>
@@ -205,9 +205,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <div class="flex items-center gap-1.5 text-xs">
                 <span class="text-[var(--muted-foreground)]">副刀 Z 工况:</span>
                 <select id="selPlayMode" class="bg-[var(--background)] border border-[var(--border)] rounded-md px-2 py-1 text-xs font-medium">
-                  <option value="-2.00">居中理想 (Z = -2.00 mm)</option>
-                  <option value="-2.30" selected>实测贴壁最严苛 (Z = -2.30 mm)</option>
-                  <option value="-2.50">极限打印公差/磨损 (Z = -2.50 mm)</option>
+                  <option value="-1.95">居中理想 (Z = -1.95 mm)</option>
+                  <option value="-2.20" selected>实测贴壁最严苛 (Z = -2.20 mm)</option>
+                  <option value="-2.45">极限打印公差/磨损 (Z = -2.45 mm)</option>
                 </select>
               </div>
             </div>
@@ -263,15 +263,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2 text-xs">
           <h2 class="text-sm font-bold flex items-center gap-1.5">
             <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-            卡死根因验证 & v2.1 修复点
+            v2.2 升级要点（全宽防晃 + 超薄壳 + 防卡死）
           </h2>
           <ul class="space-y-1.5 text-[var(--muted-foreground)] leading-relaxed">
-            <li><strong class="text-[var(--foreground)]">① 副刀槽间隙导致解锁不足（主因）：</strong>副刀槽宽 3.7mm、刀厚 3.1mm，弹簧把副刀 B 压向 -5.40mm 外壁时，副刀上表面仅在 <code class="text-[var(--foreground)]">Z=-2.30mm</code>。旧凸轮在 0° 仅到 -1.75mm，导致锁齿仍卡在刀孔内 0.5~1.0mm！</li>
-            <li><strong class="text-[var(--foreground)]">② 垂直锁壁自锁效应（你的判断完全正确）：</strong>转轴 (Z=0) 低于锁齿接触点 (Z≈+2.2)，一旦锁齿有残余挂住垂直孔壁，往回收刀的反作用力反而产生顺着锁紧方向的力矩，越推越死！</li>
-            <li><strong class="text-[var(--foreground)]">③ 新版 <code>rocker_lock.stl</code> 直接替换修复：</strong>解锁凸轮加深至 <code class="text-[var(--foreground)]">Z=-2.50mm</code> 且前移 +2mm、0° 锁齿高度降至 <code class="text-[var(--foreground)]">+0.95mm</code> + 45° 防挂倒角、转轴壁厚加强 +25%、弹簧柔化至 1.10mm。即便副刀紧贴外壁（甚至叠加 0.2mm 磨损），锁齿仍低于刀片底面 <strong class="text-emerald-500">+0.74 ~ +0.98mm 净空</strong>，且提前 <strong class="text-emerald-500">15.9mm</strong> 完成解锁！</li>
+            <li><strong class="text-[var(--foreground)]">① 全宽直脊短太刀（消除拔出晃动）：</strong>取消旧版刀根收窄，刀身从刀柄口到切先保持全宽 <code class="text-[var(--foreground)]">15.50 mm</code>，配合 <code class="text-[var(--foreground)]">16.10 mm</code> 刀口单边仅 <strong class="text-emerald-500">0.30 mm 间隙</strong>（旷量减小 9 倍，稳固不摇晃）。</li>
+            <li><strong class="text-[var(--foreground)]">② 超薄 13.6 mm 刀柄（中板 3.4 mm 不变）：</strong>外壳壁厚从 3.0 mm 压薄至 <strong class="text-emerald-500">1.60 mm</strong>（刚好 4+4=8 层 0.2mm 全实心无空隙），刀槽 3.5 mm / 刀厚 3.0 mm，总厚减薄 <strong class="text-emerald-500">-3.2 mm</strong>；中隔板 3.4 mm 与所有 M2/M1.4 螺母丝毫不缩水。</li>
+            <li><strong class="text-[var(--foreground)]">③ 跷跷板彻底防卡死：</strong>加深凸轮至 <code class="text-[var(--foreground)]">-2.50mm</code>、0° 锁齿降至 <code class="text-[var(--foreground)]">+0.95mm</code>；贴壁最严苛工况（<code class="text-[var(--foreground)]">Z=-2.20mm</code>）仍有 <strong class="text-emerald-500">+1.11 mm 净空</strong>，提前 <strong class="text-emerald-500">15+ mm</strong> 解锁零卡阻！</li>
           </ul>
           <div class="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-500 font-medium">
-            无需重打刀柄和刀片！只需重打 2 个 <code>rocker_lock.stl</code>（约 5 分钟）即可原位替换。
+            中隔板 <code>handle_septum.stl</code> 与新版 <code>rocker_lock.stl</code> 无需重打！重打刀片与两片超薄外壳即可直接组装。
           </div>
         </div>
       </div>
@@ -291,7 +291,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     const X_PIVOT = -32.0;
     const X_REAR_CL = -82.0;
     const S_TRAVEL = 54.0;
-    const Z_BLADE_A = 3.55;
+    const Z_BLADE_A = 3.45;
     const LOCK_H = 5.2;
     const LOCK_ANG = 12.5;
     const X_SPR_ANCH = -76.0;
@@ -309,7 +309,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     const state = {
       mode: "dual", // "dual" | "single"
       pullD: 62.0,
-      bladeBTopZ: -2.30, // worst-case wall contact default
+      bladeBTopZ: -2.20, // worst-case wall contact default (-5.20 + 3.00)
       explode: 0.55,
       singleExt: 54.0,
       manualTheta: 12.5,
@@ -961,32 +961,32 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const matPivotA = mat4Translate(X_PIVOT, 0, zExpSep + exp * 6.0);
       pushPart(state.vis.pivot, meshes.pivotPin, matPivotA, [1.0, 0.84, 0.12], 0.5, 0.4);
 
-      // Hardware for Knife A
+      // Hardware for Knife A (tuned for 13.6 mm ultra-slim shell: Z_OUTER = ±6.8)
       if (state.vis.hardware === "solid") {
         const zIns = zExpSep;
         const zScrOwn = zExpOwn + exp * 12.0;
         const zScrComp = zExpComp - exp * 12.0;
         for (const [x, y] of M2_OWN_POS) {
           opaqueQ.push({ mesh: meshes.m2Insert, mat: mat4Translate(x, y, zIns + 0.5), color: [0.88, 0.68, 0.18, 1], metallic: 0.85 });
-          opaqueQ.push({ mesh: meshes.m2Screw,  mat: mat4Mul(mat4Translate(x, y, 5.2 + zScrOwn), mat4RotX(Math.PI)), color: [0.78, 0.82, 0.88, 1], metallic: 0.9 });
+          opaqueQ.push({ mesh: meshes.m2Screw,  mat: mat4Mul(mat4Translate(x, y, 4.1 + zScrOwn), mat4RotX(Math.PI)), color: [0.78, 0.82, 0.88, 1], metallic: 0.9 });
         }
         for (const [x, y] of M2_COMP_POS) {
           opaqueQ.push({ mesh: meshes.m2Insert, mat: mat4Translate(x, y, zIns - 0.5), color: [0.88, 0.68, 0.18, 1], metallic: 0.85 });
-          opaqueQ.push({ mesh: meshes.m2Screw,  mat: mat4Translate(x, y, -5.2 + zScrComp), color: [0.78, 0.82, 0.88, 1], metallic: 0.9 });
+          opaqueQ.push({ mesh: meshes.m2Screw,  mat: mat4Translate(x, y, -4.1 + zScrComp), color: [0.78, 0.82, 0.88, 1], metallic: 0.9 });
         }
         for (const [x, y] of M14_OWN_POS) {
-          opaqueQ.push({ mesh: meshes.m14Screw, mat: mat4Mul(mat4Translate(x, y, 5.4 + zScrOwn), mat4RotX(Math.PI)), color: [0.65, 0.70, 0.78, 1], metallic: 0.85 });
+          opaqueQ.push({ mesh: meshes.m14Screw, mat: mat4Mul(mat4Translate(x, y, 4.8 + zScrOwn), mat4RotX(Math.PI)), color: [0.65, 0.70, 0.78, 1], metallic: 0.85 });
         }
         for (const [x, y] of M14_COMP_POS) {
-          opaqueQ.push({ mesh: meshes.m14Screw, mat: mat4Translate(x, y, -5.4 + zScrComp), color: [0.65, 0.70, 0.78, 1], metallic: 0.85 });
+          opaqueQ.push({ mesh: meshes.m14Screw, mat: mat4Translate(x, y, -4.8 + zScrComp), color: [0.65, 0.70, 0.78, 1], metallic: 0.85 });
         }
       }
 
       // Knife B (in Dual mode!)
       if (state.mode === "dual" && state.vis.knifeB !== "hide") {
         // Apply channel-play shift to Blade B in Handle A coords!
-        // Nominal Blade B top is at -2.00; requested bladeBTopZ shifts Blade B by (bladeBTopZ - (-2.00)) in Handle A Z
-        const dzPlayB = state.bladeBTopZ - (-2.00);
+        // Nominal Blade B top is at -1.95; requested bladeBTopZ shifts Blade B by (bladeBTopZ - (-1.95)) in Handle A Z
+        const dzPlayB = state.bladeBTopZ - (-1.95);
         const matBaseB = mat4Mul(mat4Translate(state.pullD, 0, 0), mat4RotY(Math.PI));
         const bVis = state.vis.knifeB;
         // Blade B is always crisp & easy to inspect (solid if knifeB is solid, or 0.75 translucent if knifeB is trans!)

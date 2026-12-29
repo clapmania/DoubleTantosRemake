@@ -67,15 +67,15 @@ print("2. EXACT COORDINATE & INTERFERENCE CROSS-SECTION VERIFICATION")
 print("=" * 72)
 
 L_H = 96.0
-Z_OUTER_P = 8.4
+Z_OUTER_P = 6.8
 Z_SEPT_N = -1.7
-Z_OUTER_N = -8.4
-B_T = 3.1
+Z_OUTER_N = -6.8
+B_T = 3.0
 LOCK_H = 5.2
 X_PIVOT = -32.0
 X_REAR_CL = -82.0
 S_TRAVEL = 54.0
-Z_BLADE_A = 1.7 + 3.7 / 2.0  # +3.55 mm
+Z_BLADE_A = 1.7 + 3.5 / 2.0  # +3.45 mm
 
 def inv_tf(mesh, mat):
     m = mesh.copy()
@@ -101,7 +101,7 @@ m_rocker_locked = inv_tf(meshes["rocker_lock"], T_rocker)
 
 T_piv_to_0 = trimesh.transformations.translation_matrix([-X_PIVOT, 0, 0])
 T_piv_back = trimesh.transformations.translation_matrix([X_PIVOT, 0, 0])
-T_unlock = T_piv_back @ trimesh.transformations.rotation_matrix(np.radians(12.5 - (-3.5)), [0, 1, 0]) @ T_piv_to_0
+T_unlock = T_piv_back @ trimesh.transformations.rotation_matrix(np.radians(12.5 - (-3.85)), [0, 1, 0]) @ T_piv_to_0
 m_rocker_rigid_only = m_rocker_locked.slice_plane(plane_origin=[-42.6, 0, 0], plane_normal=[1, 0, 0], cap=True)
 m_rocker_unlocked = inv_tf(m_rocker_rigid_only, T_unlock)
 
@@ -181,22 +181,22 @@ ax.set_xlabel("X (mm)", color="#cbd5e1")
 ax.set_ylabel("Z (mm)", color="#cbd5e1")
 ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f0", ncol=4)
 
-# Panel 3: X-Y plane (Z = -3.55, Companion Channel), CLOSED
+# Panel 3: X-Y plane (Z = -3.45, Companion Channel), CLOSED
 ax = axes[2]
-ax.set_title("3. X-Y Cutaway (Z = -3.55 mm, Companion Channel) — Curved Short Tanto Seated & Pull-Out Detent Engaged", color="#f8fafc", fontsize=11, fontweight="bold")
-plot_section(ax, m_comp, [0,0,-3.55], [0,0,1], (0,1), "#475569", 0.65, 1.0, "Companion Shell & Flexure Spring")
-plot_section(ax, bB_cl,  [0,0,-3.55], [0,0,1], (0,1), "#a78bfa", 0.75, 1.2, "Curved Blade B (Inside Sheath)")
+ax.set_title("3. X-Y Cutaway (Z = -3.45 mm, Companion Channel) — Full-Width Short Tanto Seated & Pull-Out Detent Engaged", color="#f8fafc", fontsize=11, fontweight="bold")
+plot_section(ax, m_comp, [0,0,-3.45], [0,0,1], (0,1), "#475569", 0.65, 1.0, "Companion Shell & Flexure Spring")
+plot_section(ax, bB_cl,  [0,0,-3.45], [0,0,1], (0,1), "#a78bfa", 0.75, 1.2, "Full-Width Blade B (Inside Sheath)")
 ax.set_xlim(-100, 25)
 ax.set_ylim(-20, 20)
 ax.set_xlabel("X (mm)", color="#cbd5e1")
 ax.set_ylabel("Y (mm)", color="#cbd5e1")
 ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f0", ncol=2)
 
-# Panel 4: X-Y plane (Z = +3.55, Own Blade Channel), OPEN
+# Panel 4: X-Y plane (Z = +3.45, Own Blade Channel), OPEN
 ax = axes[3]
-ax.set_title("4. X-Y Cutaway (Z = +3.55 mm, Own Channel) — Curved Short Tanto Deployed (Stepped Ricasso + Diagonal Kissaki)", color="#f8fafc", fontsize=11, fontweight="bold")
-plot_section(ax, m_own,  [0,0,+3.55], [0,0,1], (0,1), "#64748b", 0.65, 1.0, "Own Shell (Guard Ears + Closed Flexure)")
-plot_section(ax, bA_op,  [0,0,+3.55], [0,0,1], (0,1), "#38bdf8", 0.75, 1.2, "Curved Blade A (120 mm Exposed)")
+ax.set_title("4. X-Y Cutaway (Z = +3.45 mm, Own Channel) — Full-Width Short Tanto Deployed (0.30 mm/side Zero-Wobble Fit!)", color="#f8fafc", fontsize=11, fontweight="bold")
+plot_section(ax, m_own,  [0,0,+3.45], [0,0,1], (0,1), "#64748b", 0.65, 1.0, "Own Shell (Guard Ears + Closed Flexure)")
+plot_section(ax, bA_op,  [0,0,+3.45], [0,0,1], (0,1), "#38bdf8", 0.75, 1.2, "Full-Width Blade A (120 mm Exposed)")
 ax.set_xlim(-100, 126)
 ax.set_ylim(-20, 20)
 ax.set_xlabel("X (mm)", color="#cbd5e1")
@@ -284,22 +284,22 @@ def rocker_extents_at_theta(theta_deg):
     rear = v[v[:, 0] < X_PIVOT - 2.0]
     return float(front[:, 2].max()), float(front[:, 2].min()), float(rear[:, 2].min()), float(rear[:, 2].max())
 
-# 5a. Locked state (+12.5 deg): must penetrate >= 1.8 mm into Blade A & clear -5.40 mm outer wall by >= 0.5 mm
+# 5a. Locked state (+12.5 deg): must penetrate >= 1.8 mm into Blade A & clear -5.20 mm outer wall by >= 0.5 mm
 t_max_lk, _, c_min_lk, _ = rocker_extents_at_theta(12.5)
-lock_pen_nom = t_max_lk - (Z_BLADE_A - B_T / 2.0)  # vs nominal Blade A bottom (+2.00)
-cam_wall_clr = c_min_lk - (-5.40)
+lock_pen_nom = t_max_lk - (Z_BLADE_A - B_T / 2.0)  # vs nominal Blade A bottom (+1.95)
+cam_wall_clr = c_min_lk - (-5.20)
 ok_lock_pen = lock_pen_nom >= 1.80
 ok_cam_wall = cam_wall_clr >= 0.50
 print(f"  [{'PASS' if ok_lock_pen else 'FAIL'}] Locked (+12.5°): Tooth Z_max={t_max_lk:+.2f} mm -> penetration into Blade A = {lock_pen_nom:.2f} mm (>= 1.80 mm)")
-print(f"  [{'PASS' if ok_cam_wall else 'FAIL'}] Locked (+12.5°): Cam Z_min={c_min_lk:+.2f} mm -> clearance to -5.40 mm outer wall = {cam_wall_clr:.2f} mm (>= 0.50 mm)")
+print(f"  [{'PASS' if ok_cam_wall else 'FAIL'}] Locked (+12.5°): Cam Z_min={c_min_lk:+.2f} mm -> clearance to -5.20 mm outer wall = {cam_wall_clr:.2f} mm (>= 0.50 mm)")
 checks.extend([ok_lock_pen, ok_cam_wall])
 
-# 5b. Worst-case channel-play unlock: Blade B pushed hard against -5.40 mm outer wall (Z_B_top = -2.30 mm)
-#     AND ultra-worst FDM slop (-2.50 mm) — Lock Tooth MUST stay >= 0.60 mm BELOW worst-case Blade A bottom (+1.70 mm)!
+# 5b. Worst-case channel-play unlock: Blade B pushed hard against -5.20 mm outer wall (Z_B_top = -2.20 mm)
+#     AND ultra-worst FDM slop (-2.45 mm) — Lock Tooth MUST stay >= 0.60 mm BELOW worst-case Blade A bottom (+1.70 mm)!
 for lbl, z_b_top, req_gap in [
-    ("Worst-case rigid wall (Blade B Z_top=-2.30)", -2.30, 0.80),
-    ("Ultra-worst FDM slop  (Blade B Z_top=-2.50)", -2.50, 0.60),
-    ("Nominal centered      (Blade B Z_top=-2.00)", -2.00, 0.80),
+    ("Worst-case rigid wall (Blade B Z_top=-2.20)", -2.20, 0.80),
+    ("Ultra-worst FDM slop  (Blade B Z_top=-2.45)", -2.45, 0.60),
+    ("Nominal centered      (Blade B Z_top=-1.95)", -1.95, 0.80),
 ]:
     best_th = 12.5
     for th in np.linspace(-6.0, 12.5, 371):
@@ -316,15 +316,23 @@ for lbl, z_b_top, req_gap in [
 # 5c. Closing timing margin: Blade B full-thickness flat surface (Y in [-2.6, +1.0]) must pass X_CAM_0 (-42.5)
 #     at least 8.0 mm BEFORE Blade B tip hits X_COMP_END (-66.5 mm)!
 pts_b, _ = trimesh.sample.sample_surface(m_blade0, 50000)
-flat_b = pts_b[(pts_b[:, 2] < -1.50) & (pts_b[:, 1] >= -2.6) & (pts_b[:, 1] <= 1.0)]
+flat_b = pts_b[(pts_b[:, 2] < -1.45) & (pts_b[:, 1] >= -2.6) & (pts_b[:, 1] <= 1.0)]
 x_max_flat_local = float(flat_b[:, 0].max())
-# At closing d, flat reach in A = d + 28.0 - x_max_flat_local; reaches -42.5 at d_unlock = x_max_flat_local - 70.5
 d_unlock = x_max_flat_local - 70.5
 d_stop = 53.5  # tip (148) hits -66.5 at d = 148 - 66.5 - 28 = 53.5
 early_margin = d_unlock - d_stop
 ok_timing = early_margin >= 8.0
 print(f"  [{'PASS' if ok_timing else 'FAIL'}] Closing early-unlock margin before X_COMP_END: {early_margin:.2f} mm (>= 8.0 mm; unlocks at d={d_unlock:.1f} vs stop d={d_stop:.1f})")
 checks.append(ok_timing)
+
+# 5d. Deployed Mouth Wobble Audit: measure blade Y-width at handle mouth (x_local in [14, 28])
+mouth_pts = pts_b[(pts_b[:, 0] >= 14.0) & (pts_b[:, 0] <= 28.0)]
+blade_mouth_w = float(mouth_pts[:, 1].max() - mouth_pts[:, 1].min())
+chan_mouth_w = 15.6 + 2 * 0.25
+mouth_play_per_side = (chan_mouth_w - blade_mouth_w) / 2.0
+ok_wobble = mouth_play_per_side <= 0.35
+print(f"  [{'PASS' if ok_wobble else 'FAIL'}] Deployed blade mouth width={blade_mouth_w:.2f} mm in {chan_mouth_w:.2f} mm mouth -> play={mouth_play_per_side:.2f} mm/side (<= 0.35 mm)")
+checks.append(ok_wobble)
 
 print("\nOverall verification:", "ALL PASSED!" if (all_ok and all(checks)) else "ISSUES DETECTED — REVIEW ABOVE!")
 sys.exit(0 if (all_ok and all(checks)) else 1)

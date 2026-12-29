@@ -13,31 +13,31 @@
 $fn = 48;
 
 // --- Printer Tolerances (tune for your FDM printer) ---
-TOL_SLIDE   = 0.30; // Sliding clearance per side (blade in channel)
+TOL_SLIDE   = 0.25; // Tight sliding clearance per side (minimal wobble, smooth FDM glide)
 TOL_FIT     = 0.20; // Snug assembly clearance (pins, pockets)
 TOL_LOCK    = 0.35; // Rocker lock tooth / window clearance
 
-// --- Slim Rounded-Oval Tanto Handle Dimensions (Matches Reference Photo!) ---
-L_H         = 96.0; // Handle length (closed baton = 192 mm; ratio 3.33:1)
+// --- Ultra-Slim Rounded-Oval Tanto Handle Dimensions (T_SEPT unchanged = 3.4 mm!) ---
+L_H         = 96.0; // Handle length (closed baton = 192 mm)
 H_W         = 28.8; // Slim grip height (y in [-14.4, +14.4]; flares to ±18.3 at guard ears)
-T_SEPT      = 3.4;  // Central septum thickness (z in [-1.7, +1.7])
-T_CHAN      = 3.7;  // Internal channel depth (each side)
-T_WALL      = 3.0;  // Outer rounded shell thickness (each side)
-H_T         = T_SEPT + 2*T_CHAN + 2*T_WALL; // 16.8 mm slim oval thickness
-CHAMFER_H   = 2.6;  // Multi-tier elliptical oval rounding on handle exterior
+T_SEPT      = 3.4;  // Central septum thickness UNCHANGED (z in [-1.7, +1.7])
+T_CHAN      = 3.5;  // Slimmed internal channel depth (0.25 mm/side clearance for 3.0 mm blade)
+T_WALL      = 1.6;  // Ultra-thin 1.60 mm outer shell wall (exact 8x0.2mm = 100% solid 4+4 layers!)
+H_T         = T_SEPT + 2*T_CHAN + 2*T_WALL; // 13.6 mm ultra-slim thickness (-3.2 mm slimmer!)
+CHAMFER_H   = 1.7;  // Sleek elliptical outer rounding tuned for 5.1 mm thin shell
 
 // Z-layer boundaries
 Z_SEPT_P    =  T_SEPT / 2;              // +1.7
 Z_SEPT_N    = -T_SEPT / 2;              // -1.7
-Z_CHAN_P    =  Z_SEPT_P + T_CHAN;       // +5.4
-Z_CHAN_N    =  Z_SEPT_N - T_CHAN;       // -5.4
-Z_OUTER_P   =  Z_CHAN_P + T_WALL;       // +8.4
-Z_OUTER_N   =  Z_CHAN_N - T_WALL;       // -8.4
+Z_CHAN_P    =  Z_SEPT_P + T_CHAN;       // +5.2
+Z_CHAN_N    =  Z_SEPT_N - T_CHAN;       // -5.2
+Z_OUTER_P   =  Z_CHAN_P + T_WALL;       // +6.8
+Z_OUTER_N   =  Z_CHAN_N - T_WALL;       // -6.8
 
-// --- Sleek Curved-Look Blunt Trainer Tanto Blade ---
+// --- Full-Width Zero-Wobble Blunt Trainer Short Tanto Blade ---
 L_B         = 148.0; // Total blade length (exposes 120 mm = 1.25x handle length!)
-B_W         = 15.6;  // Straight channel sliding envelope (y in [-7.8, +7.8])
-B_T         = 3.1;   // Blade thickness (0.30 mm clearance per side in 3.7 mm channel)
+B_W         = 15.6;  // Full-width straight blade envelope (y in [-7.75, +7.75] -> zero mouth wobble!)
+B_T         = 3.0;   // Blade thickness (0.25 mm clearance per side in 3.5 mm channel)
 TANG_L      = 12.0;  // Rear T-lug length (x_local in [0, 12])
 TANG_W      = 19.2;  // Rear T-lug width (y in [-9.6, +9.6], 1.8 mm stop shoulders)
 
@@ -107,7 +107,7 @@ M2_COMP_POS = [
 M2_INSERT_D  = 2.75; // Heat-set hole in septum for M2x2x3 (OD 3.0 mm) brass insert
 M2_CLEAR_D   = 2.25; // Clearance bore in shell flange
 M2_HEAD_D    = 5.50; // Enlarged recessed pocket for Ø5.0 mm wide M2 screw heads (+0.5 mm clearance!)
-M2_FLANGE_T  = 2.50; // Shell flange (z = ±1.7 to ±4.2) -> Ø5.0 head seats at z=±3.95 -> 2.75 mm bite into 3.4 mm septum!
+M2_FLANGE_T  = 2.40; // Shell flange (z = ±1.7 to ±4.1, recessed 2.7 mm below ±6.8 outer!) -> 2.60 mm bite into 3.4 mm septum!
 
 // 2. Secondary Mid-Rail Anti-Flex Fasteners: 4x M1.4x6 self-tapping screws per knife
 M14_OWN_POS = [
@@ -121,7 +121,7 @@ M14_COMP_POS = [
 M14_PILOT_D  = 1.20; // Self-tapping pilot bore in septum
 M14_CLEAR_D  = 1.65; // Clearance bore in shell flange
 M14_HEAD_D   = 3.40; // Enlarged recessed pocket for M1.4 pan/flat heads (+0.6 mm clearance!)
-M14_FLANGE_T = 2.90; // Shell flange thickness (z = ±1.7 to ±4.6) -> 3.1 mm into 3.4 mm septum!
+M14_FLANGE_T = 3.10; // Shell flange (z = ±1.7 to ±4.8, recessed 2.0 mm below ±6.8 outer!) -> 2.90 mm bite into 3.4 mm septum!
 
 // --- Front Mating Alignment Lugs / Sockets ---
 ALIGN_Y     = 9.6;
