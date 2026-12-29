@@ -19,29 +19,29 @@ PULL_DIST = 0;
 // ----------------------------------------------------------------------------
 module handle_2d_base() {
     union() {
-        // 1. Sleek slim slightly-tapered Katana Tsuka body + rounded rear pommel (H_W = 28.8 mm)
+        // 1. Sleek slim Katana Tsuka body (H_W = 28.8 mm) with rounded rear pommel
         polygon([
             [  0.0,  14.4],
             [ -8.0,  14.4],
             [-45.0,  14.2],
-            [-80.0,  14.2],
-            [-88.0,  13.5],
-            [-92.5,  11.6],
-            [-95.0,   8.4],
-            [-96.0,   4.2],
-            [-96.0,  -4.2],
-            [-95.0,  -8.4],
-            [-92.5, -11.6],
-            [-88.0, -13.5],
-            [-80.0, -14.2],
+            [-78.0,  14.2],
+            [-82.0,  15.3],
+            [-91.5,  15.3],
+            [-94.2,  14.2],
+            [-95.6,  11.8],
+            [-96.0,   8.0],
+            [-96.0,  -8.0],
+            [-95.6, -11.8],
+            [-94.2, -14.2],
+            [-91.5, -15.3],
+            [-82.0, -15.3],
+            [-78.0, -14.2],
             [-45.0, -14.2],
             [ -8.0, -14.4],
             [  0.0, -14.4]
         ]);
 
         // 2. Twin Compact Front Guard Ears + Tapered Fuchi Collar housing Ø5.5 mm M2 pockets!
-        //    - Own guard ear screw at (-4.6, ±13.8) with r=4.5 mm ear (>=1.75 mm outer rim!)
-        //    - Comp collar shoulder screw at (-11.8, ±12.4) with r=4.3 mm flare (>=1.55 mm outer rim!)
         for (sy = [-1, 1]) {
             hull() {
                 translate([ -4.6, sy * 13.8]) circle(r = 4.5);
@@ -123,19 +123,19 @@ module blade_2d_profile() {
                 [0.0,           -TANG_W/2 + 0.8]
             ]);
 
-            // 2. Full-Width Zero-Wobble Japanese Short Tanto Blade (NO narrowing at ricasso/neck!)
-            //    Spans full y in [-7.75, +7.75] (15.50 mm) from tang x=10 all the way to Yokote x=126
-            //    -> only 0.30 mm clearance per side in 16.10 mm handle mouth (eliminates deployed wobble!)
+            // 2. Full-Width Long-Reach Zero-Wobble Short Tanto Blade (L_B = 177 mm, 151 mm Exposed!)
+            //    Spans full y in [-7.75, +7.75] (15.50 mm) from tang x=10 all the way to Yokote x=155
+            //    -> only 0.30 mm clearance per side in 16.10 mm handle mouth (zero wobble!)
             polygon([
                 // Straight full-width spine (+Y = +7.75) from tang to safety Tanto tip
                 [ 10.0,  7.75],
-                [146.2,  7.75],
+                [175.2,  7.75],
                 // Safe rounded safety Tanto tip (R ~ 1.4 mm equivalent bevel)
-                [147.6,  7.10],
-                [148.0,  6.10],
-                [147.4,  4.60],
-                // Crisp diagonal Japanese Short Tanto Kissaki (切先) down to Yokote belly corner
-                [126.0, -7.75],
+                [176.6,  7.10],
+                [177.0,  6.10],
+                [176.4,  4.60],
+                // Crisp diagonal Japanese Short Tanto Kissaki (切先, 22 mm sweep) down to Yokote
+                [155.0, -7.75],
                 // Straight full-width cutting edge (-Y = -7.75) all the way into handle mouth!
                 [ 10.0, -7.75]
             ]);
@@ -145,7 +145,7 @@ module blade_2d_profile() {
         translate([WIN_X0, -WIN_H/2])
             square([WIN_X1 - WIN_X0, WIN_H]);
 
-        // 4. Asymmetric Spine Pull-Out Detent Notch at x_local = DET_BLADE_X (132.0 mm)
+        // 4. Asymmetric Spine Pull-Out Detent Notch at x_local = DET_BLADE_X (161.0 mm)
         //    Tip-side (+x) = steep 50 deg pull-out catch; Tang-side (-x) = gentle 30 deg closing ramp
         notch_d   = DET_DEPTH;
         dx_tang   = notch_d / tan(30); // ~2.25 mm
@@ -159,8 +159,8 @@ module blade_2d_profile() {
             [DET_BLADE_X + flat_half + dx_tip,  spine_y + 0.6]
         ]);
 
-        // 5. Closed-State Retention Dimple on bottom T-lug (x_local = 6.0, y = -TANG_W/2)
-        cl_x = 6.0;
+        // 5. Closed-State Retention Dimple on bottom T-lug (x_local = 9.0, y = -TANG_W/2)
+        cl_x = 9.0;
         cl_d = CL_DET_DEPTH;
         polygon([
             [cl_x - cl_d - 0.5, -TANG_W/2 - 0.5],
@@ -173,37 +173,37 @@ module blade_2d_profile() {
 
 module part_blade_trainer() {
     difference() {
-        // Main extruded full-width Short Tanto blade (3.0 mm thick)
+        // Main extruded full-width Long Short Tanto blade (177 x 15.5 x 3.0 mm)
         translate([0, 0, -B_T/2])
             linear_extrude(height = B_T)
                 blade_2d_profile();
 
         // 1. Signature Long Straight Guide Fuller Groove (Bo-Hi)
-        //    Runs straight along spine-side (y = +2.6) from x = 22 to x = 118 (0.42 mm deep each side)
+        //    Runs straight along spine-side (y = +2.6) from x = 22 to x = 147 (0.42 mm deep each side)
         translate([22.0, 2.6, B_T/2 - 0.42])
             linear_extrude(height = 1.0)
                 hull() {
                     translate([0, 0]) circle(r = 1.3);
-                    translate([96.0, 0]) circle(r = 1.3);
+                    translate([125.0, 0]) circle(r = 1.3);
                 }
         translate([22.0, 2.6, -B_T/2 - 0.58])
             linear_extrude(height = 1.0)
                 hull() {
                     translate([0, 0]) circle(r = 1.3);
-                    translate([96.0, 0]) circle(r = 1.3);
+                    translate([125.0, 0]) circle(r = 1.3);
                 }
 
-        // 2. Crisp Angled Edge Bevels starting at x = 34 (6 mm OUTSIDE handle mouth -> full 3.0 mm rail inside mouth!)
+        // 2. Crisp Angled Edge Bevels starting at x = 32 (6 mm OUTSIDE handle mouth -> full 3.0 mm rail inside mouth!)
         //    Leaves safe >= 1.65 mm blunt flat trainer edge!
-        translate([34.0, -8.1, B_T/2 - 0.68])
+        translate([32.0, -8.1, B_T/2 - 0.68])
             rotate([9.0, 0, 0])
-                cube([93.0, 4.8, 2.0]);
-        translate([34.0, -8.1, -B_T/2 - 0.95])
+                cube([124.0, 4.8, 2.0]);
+        translate([32.0, -8.1, -B_T/2 - 0.95])
             rotate([-45, 0, 0])
-                cube([93.0, 1.5, 1.5]);
+                cube([124.0, 1.5, 1.5]);
 
         // 3. Matching Kissaki bevel along the diagonal Tanto tip (+Z face, ~30 deg sweep)
-        translate([125.0, -8.1, B_T/2 - 0.68])
+        translate([154.0, -8.1, B_T/2 - 0.68])
             rotate([0, 0, 30.0])
                 rotate([9.0, 0, 0])
                     cube([28.0, 4.8, 2.0]);
@@ -310,9 +310,9 @@ module part_handle_septum() {
     difference() {
         handle_slab(Z_SEPT_N, Z_SEPT_P);
 
-        // 1. Rocker Lock through-window (x from -79.4 to -16.0, y in [-2.95, +2.95])
-        translate([-79.4, -(LOCK_H/2 + 0.35), Z_SEPT_N - 0.5])
-            cube([63.4, LOCK_H + 0.70, T_SEPT + 1.0]);
+        // 1. Rocker Lock through-window (x from -93.8 to -14.0, y in [-2.95, +2.95])
+        translate([-93.8, -(LOCK_H/2 + 0.35), Z_SEPT_N - 0.5])
+            cube([79.8, LOCK_H + 0.70, T_SEPT + 1.0]);
 
         // 2. Filament Pivot Pin U-Trench at x = X_PIVOT (-32.0)
         translate([X_PIVOT - PIN_BORE/2, -PIN_LEN/2 - 0.3, -1.05])
@@ -385,13 +385,13 @@ module part_handle_shell_own() {
                 cube([-X_STOP_FWD + 2.0, B_W + 2*TOL_SLIDE, T_CHAN + 0.1]);
 
             // 2. Full 3-Sided Through-Slit around Closed-State Retention Compliant Beam
-            //    Beam y in [-11.3, -9.9], x in [-77.5, -59.0] (1.4 mm thick, 18.5 mm long)
-            translate([-79.1, -12.6, Z_SEPT_P - 0.5])
-                cube([20.1, 1.3, Z_OUTER_P - Z_SEPT_P + 1.0]);
-            translate([-79.1, -12.6, Z_SEPT_P - 0.5])
-                cube([1.6, 4.1, Z_OUTER_P - Z_SEPT_P + 1.0]);
-            translate([-79.1, -9.9, Z_CHAN_P - 0.2])
-                cube([20.1, 1.4, T_WALL + 0.7]);
+            //    Beam y in [-11.3, -9.85], x in [-84.5, -66.5] (18.0 mm long, 2.0 mm clear of rear screw at -89.5!)
+            translate([-85.8, -12.6, Z_SEPT_P - 0.5])
+                cube([19.3, 1.3, Z_OUTER_P - Z_SEPT_P + 1.0]);
+            translate([-85.8, -12.6, Z_SEPT_P - 0.5])
+                cube([1.3, 4.1, Z_OUTER_P - Z_SEPT_P + 1.0]);
+            translate([-85.8, -9.9, Z_CHAN_P - 0.2])
+                cube([19.3, 1.4, T_WALL + 0.7]);
 
             // 3. 3x M2x5 Flat-Head Screw Pockets (2x Guard Ears + 1x Rear Pommel Center)
             for (p = M2_OWN_POS) {
@@ -452,16 +452,16 @@ module part_handle_shell_comp() {
                 cube([-X_COMP_END + 1.0, B_W + 2*TOL_SLIDE, T_CHAN + 0.1]);
 
             // 2. Full 3-Sided Through-Slit Relief around Pull-Out Coupling Detent Beam
-            //    Anchored at x = -72.0, free end with nub at x = X_DET_COMP (-50.0)
-            //    Beam y in [+8.1, +9.9], relief slot y in [+9.9, +12.05], solid outer rim [+12.05, +13.8]
-            translate([-72.0, beam_y0 + beam_t, Z_OUTER_N - 0.5])
-                cube([25.2, slot_h, Z_SEPT_N - Z_OUTER_N + 1.0]);
-            translate([-48.4, beam_y0 - 1.6, Z_OUTER_N - 0.5])
+            //    Anchored at x = -86.5, free end with nub at x = X_DET_COMP (-68.5)
+            //    1.8 mm solid wall behind -86.5 to rear corner screw at (-90.0, +12.5)!
+            translate([-86.5, beam_y0 + beam_t, Z_OUTER_N - 0.5])
+                cube([21.2, slot_h, Z_SEPT_N - Z_OUTER_N + 1.0]);
+            translate([-66.9, beam_y0 - 1.6, Z_OUTER_N - 0.5])
                 cube([1.6, beam_t + slot_h + 1.6, Z_SEPT_N - Z_OUTER_N + 1.0]);
-            translate([-72.0, beam_y0 - 1.6, Z_OUTER_N - 0.5])
-                cube([25.2, 1.6, T_WALL + 0.7]);
-            translate([-72.0, beam_y0 - 1.6, Z_CHAN_N - 0.2])
-                cube([6.0, 1.6, T_CHAN + 0.7]);
+            translate([-86.5, beam_y0 - 1.6, Z_OUTER_N - 0.5])
+                cube([21.2, 1.6, T_WALL + 0.7]);
+            translate([-86.5, beam_y0 - 1.6, Z_CHAN_N - 0.2])
+                cube([3.5, 1.6, T_CHAN + 0.7]);
 
             // 3. 2x Front Alignment Sockets on outer shell band (z in [-6.9, -4.8])
             for (sy = [-1, 1]) {
@@ -537,18 +537,18 @@ module print_handle_shell_comp() {
 }
 
 module print_rocker_lock() {
-    translate([48, 5, 0])
+    translate([65, 5, 0])
         linear_extrude(height = LOCK_H)
             rocker_full_2d_xz();
 }
 
-// Complete single-knife print plate (fits easily on 180x180 mini bed — print 2 plates!)
+// Complete single-knife print plate (177 x 148 mm — STILL fits 180x180 mini bed! Print 2 plates!)
 module print_plate_1x() {
-    translate([5,   14, 0]) print_blade_trainer();
-    translate([5,   48, 0]) print_handle_shell_own();
-    translate([5,   90, 0]) print_handle_septum();
-    translate([5,  132, 0]) print_handle_shell_comp();
-    translate([108, 62, 0]) print_rocker_lock();
+    translate([1,   12, 0]) print_blade_trainer();
+    translate([1,   46, 0]) print_handle_shell_own();
+    translate([1,   88, 0]) print_handle_septum();
+    translate([1,  130, 0]) print_handle_shell_comp();
+    translate([126, 44, 0]) rotate([0, 0, 90]) print_rocker_lock();
 }
 
 // ----------------------------------------------------------------------------

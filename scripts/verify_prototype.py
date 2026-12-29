@@ -72,9 +72,9 @@ Z_SEPT_N = -1.7
 Z_OUTER_N = -6.8
 B_T = 3.0
 LOCK_H = 5.2
-X_PIVOT = -32.0
-X_REAR_CL = -82.0
-S_TRAVEL = 54.0
+X_PIVOT = -30.0
+X_REAR_CL = -92.5
+S_TRAVEL = 66.5
 Z_BLADE_A = 1.7 + 3.5 / 2.0  # +3.45 mm
 
 def inv_tf(mesh, mat):
@@ -87,7 +87,7 @@ T_sept = trimesh.transformations.translation_matrix([-L_H, 0, Z_SEPT_N])
 T_comp = trimesh.transformations.translation_matrix([-L_H, 0, Z_OUTER_N])
 T_blade_local = trimesh.transformations.translation_matrix([0, 0, -B_T / 2.0])
 T_rocker = np.array([
-    [1, 0, 0, -48.0 + X_PIVOT],
+    [1, 0, 0, -65.0 + X_PIVOT],
     [0, 0, 1, -LOCK_H / 2.0],
     [0, 1, 0, -5.0],
     [0, 0, 0, 1.0],
@@ -102,7 +102,7 @@ m_rocker_locked = inv_tf(meshes["rocker_lock"], T_rocker)
 T_piv_to_0 = trimesh.transformations.translation_matrix([-X_PIVOT, 0, 0])
 T_piv_back = trimesh.transformations.translation_matrix([X_PIVOT, 0, 0])
 T_unlock = T_piv_back @ trimesh.transformations.rotation_matrix(np.radians(12.5 - (-3.85)), [0, 1, 0]) @ T_piv_to_0
-m_rocker_rigid_only = m_rocker_locked.slice_plane(plane_origin=[-42.6, 0, 0], plane_normal=[1, 0, 0], cap=True)
+m_rocker_rigid_only = m_rocker_locked.slice_plane(plane_origin=[-40.6, 0, 0], plane_normal=[1, 0, 0], cap=True)
 m_rocker_unlocked = inv_tf(m_rocker_rigid_only, T_unlock)
 
 print("  Restored Handle Coordinate Bounds Check:")
@@ -166,16 +166,16 @@ ax.set_xlabel("X (mm)", color="#cbd5e1")
 ax.set_ylabel("Z (mm)", color="#cbd5e1")
 ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f0", ncol=5)
 
-# Panel 2: X-Z plane (Y = 0), OPEN & LOCKED (ext = 54 mm)
+# Panel 2: X-Z plane (Y = 0), OPEN & LOCKED (ext = 66.5 mm -> 151 mm exposed!)
 ax = axes[1]
-ax.set_title("2. X-Z Cutaway (Y = 0) — OPEN & LOCKED (ext = 54 mm): Lock Tooth Engaged in Tang Window (120 mm Exposed)", color="#f8fafc", fontsize=11, fontweight="bold")
+ax.set_title("2. X-Z Cutaway (Y = 0) — OPEN & LOCKED (ext = 66.5 mm): 151 mm Exposed Long-Reach Tanto (1.57× Handle!)", color="#f8fafc", fontsize=11, fontweight="bold")
 bA_op = blade_A(S_TRAVEL)
 plot_section(ax, m_own,  [0,0,0], [0,1,0], (0,2), "#64748b", 0.55, 1.0, "Handle A Shells")
 plot_section(ax, m_sept, [0,0,0], [0,1,0], (0,2), "#94a3b8", 0.65, 1.0, "Septum")
 plot_section(ax, m_comp, [0,0,0], [0,1,0], (0,2), "#475569", 0.55, 1.0)
-plot_section(ax, bA_op,  [0,0,0], [0,1,0], (0,2), "#38bdf8", 0.75, 1.2, "Blade A (120 mm Exposed)")
+plot_section(ax, bA_op,  [0,0,0], [0,1,0], (0,2), "#38bdf8", 0.75, 1.2, "Blade A (151 mm Exposed)")
 plot_section(ax, m_rocker_locked, [0,0,0], [0,1,0], (0,2), "#22c55e", 0.90, 1.4, "Rocker Lock (LOCKED +12.5°)")
-ax.set_xlim(-100, 126)
+ax.set_xlim(-100, 158)
 ax.set_ylim(-11, 11)
 ax.set_xlabel("X (mm)", color="#cbd5e1")
 ax.set_ylabel("Z (mm)", color="#cbd5e1")
@@ -183,9 +183,9 @@ ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f
 
 # Panel 3: X-Y plane (Z = -3.45, Companion Channel), CLOSED
 ax = axes[2]
-ax.set_title("3. X-Y Cutaway (Z = -3.45 mm, Companion Channel) — Full-Width Short Tanto Seated & Pull-Out Detent Engaged", color="#f8fafc", fontsize=11, fontweight="bold")
+ax.set_title("3. X-Y Cutaway (Z = -3.45 mm, Companion Channel) — 177 mm Long Tanto Seated Deep to -84.5 mm", color="#f8fafc", fontsize=11, fontweight="bold")
 plot_section(ax, m_comp, [0,0,-3.45], [0,0,1], (0,1), "#475569", 0.65, 1.0, "Companion Shell & Flexure Spring")
-plot_section(ax, bB_cl,  [0,0,-3.45], [0,0,1], (0,1), "#a78bfa", 0.75, 1.2, "Full-Width Blade B (Inside Sheath)")
+plot_section(ax, bB_cl,  [0,0,-3.45], [0,0,1], (0,1), "#a78bfa", 0.75, 1.2, "177 mm Blade B (Inside Sheath)")
 ax.set_xlim(-100, 25)
 ax.set_ylim(-20, 20)
 ax.set_xlabel("X (mm)", color="#cbd5e1")
@@ -194,31 +194,32 @@ ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f
 
 # Panel 4: X-Y plane (Z = +3.45, Own Blade Channel), OPEN
 ax = axes[3]
-ax.set_title("4. X-Y Cutaway (Z = +3.45 mm, Own Channel) — Full-Width Short Tanto Deployed (0.30 mm/side Zero-Wobble Fit!)", color="#f8fafc", fontsize=11, fontweight="bold")
+ax.set_title("4. X-Y Cutaway (Z = +3.45 mm, Own Channel) — 151 mm Exposed Full-Width Tanto (0.30 mm/side Zero-Wobble!)", color="#f8fafc", fontsize=11, fontweight="bold")
 plot_section(ax, m_own,  [0,0,+3.45], [0,0,1], (0,1), "#64748b", 0.65, 1.0, "Own Shell (Guard Ears + Closed Flexure)")
-plot_section(ax, bA_op,  [0,0,+3.45], [0,0,1], (0,1), "#38bdf8", 0.75, 1.2, "Full-Width Blade A (120 mm Exposed)")
-ax.set_xlim(-100, 126)
+plot_section(ax, bA_op,  [0,0,+3.45], [0,0,1], (0,1), "#38bdf8", 0.75, 1.2, "151 mm Exposed Blade A")
+ax.set_xlim(-100, 158)
 ax.set_ylim(-20, 20)
 ax.set_xlabel("X (mm)", color="#cbd5e1")
 ax.set_ylabel("Y (mm)", color="#cbd5e1")
 ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f0", ncol=2)
 
-# Panel 5: X-Y plane (Z = 0.0, Central Septum) — Fastener Map
+# Panel 5: X-Y plane (Z = 0.0, Central Septum) — Side-Rail Fastener Map (ZERO Center Obstruction!)
 ax = axes[4]
-ax.set_title("5. X-Y Cutaway (Z = 0.0 mm, Central Septum) — 6× M2×2×3 Heat-Set Inserts (3+3 Staggered) + 4× M1.4×6 Pilots", color="#f8fafc", fontsize=11, fontweight="bold")
+ax.set_title("5. X-Y Cutaway (Z = 0.0 mm, Central Septum) — 4× Front M2 Inserts + 8× Side-Rail M1.4 Pilots (ZERO Rear Center Screws!)", color="#f8fafc", fontsize=11, fontweight="bold")
 plot_section(ax, m_sept, [0,0,0.0], [0,0,1], (0,1), "#94a3b8", 0.65, 1.0, "Central Septum Plate")
-m2_own = [(-4.6, 13.8), (-4.6, -13.8), (-91.2, 0.0)]
-m2_comp = [(-11.8, 12.4), (-11.8, -12.4), (-85.6, 0.0)]
-m14_all = [(-24.5, 12.1), (-24.5, -12.1), (-75.5, 12.1), (-52.0, -12.1)]
+m2_own = [(-4.6, 13.8), (-4.6, -13.8)]
+m2_comp = [(-11.8, 12.4), (-11.8, -12.4)]
+m14_all = [(-24.0, 12.2), (-24.0, -12.2), (-83.0, 12.4), (-89.5, -12.5),
+           (-54.0, 12.2), (-54.0, -12.2), (-90.0, 12.5), (-83.0, -12.4)]
 for x, y in m2_own:
     ax.plot(x, y, "o", color="#38bdf8", markersize=7, fillstyle="none", markeredgewidth=1.8)
 for x, y in m2_comp:
     ax.plot(x, y, "o", color="#a78bfa", markersize=7, fillstyle="none", markeredgewidth=1.8)
 for x, y in m14_all:
     ax.plot(x, y, "s", color="#f59e0b", markersize=6, fillstyle="none", markeredgewidth=1.6)
-ax.plot([], [], "o", color="#38bdf8", fillstyle="none", markeredgewidth=1.8, label="M2×2×3 Insert (+Z Guard Ears + Pommel, ×3)")
-ax.plot([], [], "o", color="#a78bfa", fillstyle="none", markeredgewidth=1.8, label="M2×2×3 Insert (-Z Comp Side Staggered, ×3)")
-ax.plot([], [], "s", color="#f59e0b", fillstyle="none", markeredgewidth=1.6, label="M1.4×6 Self-Tapping Pilot (×4)")
+ax.plot([], [], "o", color="#38bdf8", fillstyle="none", markeredgewidth=1.8, label="M2×2×3 Front Guard Ear (+Z, ×2)")
+ax.plot([], [], "o", color="#a78bfa", fillstyle="none", markeredgewidth=1.8, label="M2×2×3 Front Collar (-Z, ×2)")
+ax.plot([], [], "s", color="#f59e0b", fillstyle="none", markeredgewidth=1.6, label="M1.4×6 Side-Rail Self-Tapping (×8, Staggered)")
 ax.set_xlim(-100, 10)
 ax.set_ylim(-20, 20)
 ax.set_xlabel("X (mm)", color="#cbd5e1")
@@ -251,12 +252,12 @@ checks.append(check_pair("Closed: Blade B vs Handle A Comp Shell", bB_cl, m_comp
 checks.append(check_pair("Closed: Blade A vs Blade B (zero cross-channel contact)", bA_cl, bB_cl, expect_collision=False))
 checks.append(check_pair("Closed: Unlocked Rocker vs Blade A (free slide)", m_rocker_unlocked, bA_cl, expect_collision=False))
 checks.append(check_pair("Closed: Unlocked Rocker vs Blade B (cam tangent)", m_rocker_unlocked, bB_cl, expect_collision=False))
-checks.append(check_pair("Mid-Slide (ext=27): Blade A vs Handle A Own Shell", blade_A(27.0), m_own, expect_collision=False))
-checks.append(check_pair("Open (ext=54): Blade A vs Handle A Own Shell", bA_op, m_own, expect_collision=False))
-checks.append(check_pair("Open (ext=54): Locked Rocker Tooth vs Blade A (in window!)", m_rocker_locked, bA_op, expect_collision=False))
+checks.append(check_pair("Mid-Slide (ext=33): Blade A vs Handle A Own Shell", blade_A(33.0), m_own, expect_collision=False))
+checks.append(check_pair("Open (ext=66.5): Blade A vs Handle A Own Shell", bA_op, m_own, expect_collision=False))
+checks.append(check_pair("Open (ext=66.5): Locked Rocker Tooth vs Blade A (window)", m_rocker_locked, bA_op, expect_collision=False))
 
 print("\n" + "=" * 72)
-print("4. FASTENER SPACING AUDIT (6x M2x2x3 + 6x M2x5 + 4x M1.4x6)")
+print("4. FASTENER SPACING AUDIT (4x Front M2 + 8x Side-Rail M1.4)")
 print("=" * 72)
 all_holes = [(p, 2.75) for p in m2_own + m2_comp] + [(p, 1.20) for p in m14_all]
 min_wall = 999.0
@@ -295,7 +296,6 @@ print(f"  [{'PASS' if ok_cam_wall else 'FAIL'}] Locked (+12.5°): Cam Z_min={c_m
 checks.extend([ok_lock_pen, ok_cam_wall])
 
 # 5b. Worst-case channel-play unlock: Blade B pushed hard against -5.20 mm outer wall (Z_B_top = -2.20 mm)
-#     AND ultra-worst FDM slop (-2.45 mm) — Lock Tooth MUST stay >= 0.60 mm BELOW worst-case Blade A bottom (+1.70 mm)!
 for lbl, z_b_top, req_gap in [
     ("Worst-case rigid wall (Blade B Z_top=-2.20)", -2.20, 0.80),
     ("Ultra-worst FDM slop  (Blade B Z_top=-2.45)", -2.45, 0.60),
@@ -313,20 +313,21 @@ for lbl, z_b_top, req_gap in [
     print(f"  [{'PASS' if ok_gap else 'FAIL'}] {lbl} -> theta={best_th:+5.2f}° | Tooth Z_max={t_max:+.2f} | Gap to BladeA(+1.70)={gap_to_A:+.2f} mm (>={req_gap:.2f})")
     checks.append(ok_gap)
 
-# 5c. Closing timing margin: Blade B full-thickness flat surface (Y in [-2.6, +1.0]) must pass X_CAM_0 (-42.5)
-#     at least 8.0 mm BEFORE Blade B tip hits X_COMP_END (-66.5 mm)!
+# 5c. Closing timing margin: Blade B full-thickness flat surface (Y in [-2.6, +1.0]) must pass X_CAM_0 (-40.5)
+#     at least 8.0 mm BEFORE Blade B tip hits X_COMP_END (-85.0 mm)!
 pts_b, _ = trimesh.sample.sample_surface(m_blade0, 50000)
 flat_b = pts_b[(pts_b[:, 2] < -1.45) & (pts_b[:, 1] >= -2.6) & (pts_b[:, 1] <= 1.0)]
 x_max_flat_local = float(flat_b[:, 0].max())
-d_unlock = x_max_flat_local - 70.5
-d_stop = 53.5  # tip (148) hits -66.5 at d = 148 - 66.5 - 28 = 53.5
+# At closing d (ext=66.5, X_REAR_OP=-26.0): reach in A = d + 26.0 - x_max_flat_local; reaches -40.5 at d_unlock = x_max_flat_local - 66.5
+d_unlock = x_max_flat_local - 66.5
+d_stop = 177.0 - 85.0 - 26.0  # 66.0 mm
 early_margin = d_unlock - d_stop
 ok_timing = early_margin >= 8.0
 print(f"  [{'PASS' if ok_timing else 'FAIL'}] Closing early-unlock margin before X_COMP_END: {early_margin:.2f} mm (>= 8.0 mm; unlocks at d={d_unlock:.1f} vs stop d={d_stop:.1f})")
 checks.append(ok_timing)
 
-# 5d. Deployed Mouth Wobble Audit: measure blade Y-width at handle mouth (x_local in [14, 28])
-mouth_pts = pts_b[(pts_b[:, 0] >= 14.0) & (pts_b[:, 0] <= 28.0)]
+# 5d. Deployed Mouth Wobble Audit: measure blade Y-width at handle mouth (x_local in [14, 26])
+mouth_pts = pts_b[(pts_b[:, 0] >= 14.0) & (pts_b[:, 0] <= 26.0)]
 blade_mouth_w = float(mouth_pts[:, 1].max() - mouth_pts[:, 1].min())
 chan_mouth_w = 15.6 + 2 * 0.25
 mouth_play_per_side = (chan_mouth_w - blade_mouth_w) / 2.0

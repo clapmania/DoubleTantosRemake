@@ -25,7 +25,7 @@ Z_SEPT_N = -1.7
 Z_OUTER_N = -6.8
 B_T = 3.0
 LOCK_H = 5.2
-X_PIVOT = -32.0
+X_PIVOT = -30.0
 
 
 def tf(mesh, mat):
@@ -43,21 +43,21 @@ def pack_real_stls():
     T_comp = trimesh.transformations.translation_matrix([-L_H, 0, Z_OUTER_N])
     T_blade = trimesh.transformations.translation_matrix([0, 0, -B_T / 2.0])
     T_rocker = np.array([
-        [1, 0, 0, -48.0 + X_PIVOT],
+        [1, 0, 0, -65.0 + X_PIVOT],
         [0, 0, 1, -LOCK_H / 2.0],
         [0, 1, 0, -5.0],
         [0, 0, 0, 1.0],
     ])
 
     m_rocker_full = tf(trimesh.load(os.path.join(STL_DIR, "rocker_lock.stl"), force="mesh"), T_rocker)
-    m_rocker_rigid = m_rocker_full.slice_plane(plane_origin=[-42.6, 0, 0], plane_normal=[1, 0, 0], cap=True)
+    m_rocker_rigid = m_rocker_full.slice_plane(plane_origin=[-40.6, 0, 0], plane_normal=[1, 0, 0], cap=True)
     # Transform rigid rocker to pivot-local frame at theta = 0 deg reference
     T_to_theta0 = (
         trimesh.transformations.rotation_matrix(np.radians(12.5), [0, 1, 0])
         @ trimesh.transformations.translation_matrix([-X_PIVOT, 0, 0])
     )
     m_rocker_rigid0 = tf(m_rocker_rigid, T_to_theta0)
-    m_rocker_tail = m_rocker_full.slice_plane(plane_origin=[-73.2, 0, 0], plane_normal=[-1, 0, 0], cap=True)
+    m_rocker_tail = m_rocker_full.slice_plane(plane_origin=[-87.7, 0, 0], plane_normal=[-1, 0, 0], cap=True)
 
     parts = {
         "blade": tf(trimesh.load(os.path.join(STL_DIR, "blade_trainer.stl"), force="mesh"), T_blade),
@@ -132,9 +132,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="flex flex-wrap items-center gap-2">
           <h1 class="text-base sm:text-lg font-bold tracking-tight">双短太刀 · 真实打印 STL 3D 装配与防卡死仿真</h1>
           <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 font-medium">100% 真实 STL 网格 (__TOTAL_TRIS__ 三角面)</span>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30 font-medium">v2.2 全宽防晃刀身 · 13.6mm 超薄刀壳</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30 font-medium">v3.0 151mm 超长刀身 · 两侧自攻固定 · 13.6mm 超薄壳</span>
         </div>
-        <p class="text-xs text-[var(--muted-foreground)]">直接加载 <code>stl/*.stl</code> 实测打印几何（全宽 15.5mm 零晃短太刀 / 1.6mm 超薄外壳 / 3.4mm 不变中板 / 新版防卡死跷跷板）· 左键旋转 · 右键平移 · 滚轮缩放</p>
+        <p class="text-xs text-[var(--muted-foreground)]">直接加载 <code>stl/*.stl</code> 实测打印几何（177mm 总长 / 151mm 外露 = 1.57× 柄长 · 尾部两侧自攻无遮挡 · 1.6mm 超薄外壳 · 防卡死跷跷板）</p>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
         <button id="modeDualBtn" class="seg-btn seg-active px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium">双刀联动（合刀/拔刀仿真）</button>
@@ -179,11 +179,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>
             <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 font-mono tabular-nums text-xs">
               <span class="hud-muted">跷跷板转角 θ:</span>
-              <span id="hudTheta" class="text-right font-semibold">-3.45°</span>
+              <span id="hudTheta" class="text-right font-semibold">-2.05°</span>
               <span class="hud-muted">锁齿顶点 Z:</span>
-              <span id="hudToothZ" class="text-right font-semibold">+0.35 mm</span>
+              <span id="hudToothZ" class="text-right font-semibold">+0.60 mm</span>
               <span class="hud-muted">与主刀底面净空:</span>
-              <span id="hudGap" class="text-right font-bold text-emerald-400">+1.35 mm ✓</span>
+              <span id="hudGap" class="text-right font-bold text-emerald-400">+1.10 mm ✓</span>
             </div>
           </div>
           <!-- Bottom-Left Loading / Info badge -->
@@ -199,7 +199,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5 text-xs">
                 <button id="btnPlayClose" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">▶ 演示：合刀收回（验证不卡死）</button>
-                <button id="btnPlayOpen" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold">▶ 演示：拔刀出鞘（自动上锁）</button>
+                <button id="btnPlayOpen" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold">▶ 演示：拔刀出鞘（151mm 长刀锁定）</button>
                 <button id="btnStopAnim" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--accent)]">暂停</button>
               </div>
               <div class="flex items-center gap-1.5 text-xs">
@@ -213,14 +213,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>
             <div class="flex items-center gap-3 text-xs">
               <span class="whitespace-nowrap font-medium text-[var(--muted-foreground)]">双柄间距 d</span>
-              <input id="rngPull" type="range" min="0" max="130" step="0.5" value="62" class="w-full" />
-              <span id="valPull" class="font-mono tabular-nums w-20 text-right font-semibold">62.0 mm</span>
+              <input id="rngPull" type="range" min="0" max="160" step="0.5" value="80" class="w-full" />
+              <span id="valPull" class="font-mono tabular-nums w-20 text-right font-semibold">80.0 mm</span>
             </div>
             <!-- Timeline Legend -->
             <div class="grid grid-cols-3 gap-1.5 text-xs text-center">
               <button data-pull="0" class="pull-jump px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--accent)]">d=0 完全合拢</button>
-              <button data-pull="60" class="pull-jump px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 font-medium">d=60 提前解锁区 (+15.9mm余量)</button>
-              <button data-pull="125" class="pull-jump px-2 py-1 rounded border border-sky-500/40 bg-sky-500/10 text-sky-500 font-medium">d=125 拔出锁定 (+12.5°)</button>
+              <button data-pull="80" class="pull-jump px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 font-medium">d=80 提前解锁区 (+36mm余量)</button>
+              <button data-pull="155" class="pull-jump px-2 py-1 rounded border border-sky-500/40 bg-sky-500/10 text-sky-500 font-medium">d=155 长刀拔出锁定 (151mm)</button>
             </div>
           </div>
 
@@ -233,12 +233,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>
             <div class="flex items-center gap-3 text-xs">
               <span class="whitespace-nowrap font-medium text-[var(--muted-foreground)]">单刀刀片伸出</span>
-              <input id="rngBladeExt" type="range" min="0" max="54" step="0.5" value="54" class="w-full" />
-              <span id="valBladeExt" class="font-mono tabular-nums w-16 text-right font-semibold">54.0 mm</span>
+              <input id="rngBladeExt" type="range" min="0" max="66.5" step="0.5" value="66.5" class="w-full" />
+              <span id="valBladeExt" class="font-mono tabular-nums w-16 text-right font-semibold">66.5 mm</span>
             </div>
             <div class="flex items-center gap-3 text-xs">
               <span class="whitespace-nowrap font-medium text-[var(--muted-foreground)]">手动测试跷跷板</span>
-              <input id="rngManualTheta" type="range" min="-3.5" max="12.5" step="0.1" value="12.5" class="w-full" />
+              <input id="rngManualTheta" type="range" min="-3.8" max="12.5" step="0.1" value="12.5" class="w-full" />
               <span id="valManualTheta" class="font-mono tabular-nums w-16 text-right font-semibold">+12.5°</span>
             </div>
           </div>
@@ -263,16 +263,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2 text-xs">
           <h2 class="text-sm font-bold flex items-center gap-1.5">
             <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-            v2.2 升级要点（全宽防晃 + 超薄壳 + 防卡死）
+            v3.0 超长刀身架构（151 mm 外露 = 1.57× 柄长）
           </h2>
           <ul class="space-y-1.5 text-[var(--muted-foreground)] leading-relaxed">
-            <li><strong class="text-[var(--foreground)]">① 全宽直脊短太刀（消除拔出晃动）：</strong>取消旧版刀根收窄，刀身从刀柄口到切先保持全宽 <code class="text-[var(--foreground)]">15.50 mm</code>，配合 <code class="text-[var(--foreground)]">16.10 mm</code> 刀口单边仅 <strong class="text-emerald-500">0.30 mm 间隙</strong>（旷量减小 9 倍，稳固不摇晃）。</li>
-            <li><strong class="text-[var(--foreground)]">② 超薄 13.6 mm 刀柄（中板 3.4 mm 不变）：</strong>外壳壁厚从 3.0 mm 压薄至 <strong class="text-emerald-500">1.60 mm</strong>（刚好 4+4=8 层 0.2mm 全实心无空隙），刀槽 3.5 mm / 刀厚 3.0 mm，总厚减薄 <strong class="text-emerald-500">-3.2 mm</strong>；中隔板 3.4 mm 与所有 M2/M1.4 螺母丝毫不缩水。</li>
-            <li><strong class="text-[var(--foreground)]">③ 跷跷板彻底防卡死：</strong>加深凸轮至 <code class="text-[var(--foreground)]">-2.50mm</code>、0° 锁齿降至 <code class="text-[var(--foreground)]">+0.95mm</code>；贴壁最严苛工况（<code class="text-[var(--foreground)]">Z=-2.20mm</code>）仍有 <strong class="text-emerald-500">+1.11 mm 净空</strong>，提前 <strong class="text-emerald-500">15+ mm</strong> 解锁零卡阻！</li>
+            <li><strong class="text-[var(--foreground)]">① 尾部改两侧 M1.4 自攻固定，释放全部中心行程：</strong>取消刀尾中心 M2 螺母，改由尾部两侧（刀柄微扩 Kashira 护尾）交错 4 颗 M1.4×6 自攻锁紧，刀槽直抵 <code class="text-[var(--foreground)]">-93.5mm</code>、副刀鞘直抵 <code class="text-[var(--foreground)]">-85.0mm</code>！</li>
+            <li><strong class="text-[var(--foreground)]">② 刀身暴增 +31 mm（长刀视觉拉满）：</strong>刀身总长 <strong class="text-emerald-500">177.0 mm</strong>（仍可直放 180×180 小热床！），展开外露长达 <strong class="text-emerald-500">151.0 mm</strong>（达 96 mm 刀柄的 1.57 倍），柄内保持 26 mm 全宽导轨单边 0.30 mm 零晃动！</li>
+            <li><strong class="text-[var(--foreground)]">③ 13.6 mm 超薄壳 + 36 mm 提前解锁余量：</strong>外壳 1.6 mm 全实心、中板 3.4 mm 不变；板簧加长至 48 mm（厚 1.5 mm 更耐疲劳），提前 <strong class="text-emerald-500">36+ mm</strong> 解锁零卡阻！</li>
           </ul>
-          <div class="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-500 font-medium">
-            中隔板 <code>handle_septum.stl</code> 与新版 <code>rocker_lock.stl</code> 无需重打！重打刀片与两片超薄外壳即可直接组装。
-          </div>
         </div>
       </div>
     </div>
@@ -286,32 +283,32 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     "use strict";
 
     // =========================================================================
-    // 1. Constants (exact match to cad/params.scad)
+    // 1. Constants (exact match to cad/params.scad v3.0)
     // =========================================================================
-    const X_PIVOT = -32.0;
-    const X_REAR_CL = -82.0;
-    const S_TRAVEL = 54.0;
+    const X_PIVOT = -30.0;
+    const X_REAR_CL = -92.5;
+    const S_TRAVEL = 66.5;
     const Z_BLADE_A = 3.45;
     const LOCK_H = 5.2;
     const LOCK_ANG = 12.5;
-    const X_SPR_ANCH = -76.0;
-    const X_CAM_0 = -42.5;
-    const X_CAM_1 = -35.5;
+    const X_SPR_ANCH = -90.5;
+    const X_CAM_0 = -40.5;
+    const X_CAM_1 = -33.5;
 
-    const M2_OWN_POS  = [[-4.6, 13.8], [-4.6, -13.8], [-91.2, 0.0]];
-    const M2_COMP_POS = [[-11.8, 12.4], [-11.8, -12.4], [-85.6, 0.0]];
-    const M14_OWN_POS = [[-24.5, 12.1], [-24.5, -12.1]];
-    const M14_COMP_POS = [[-75.5, 12.1], [-52.0, -12.1]];
+    const M2_OWN_POS  = [[-4.6, 13.8], [-4.6, -13.8]];
+    const M2_COMP_POS = [[-11.8, 12.4], [-11.8, -12.4]];
+    const M14_OWN_POS = [[-24.0, 12.2], [-24.0, -12.2], [-83.0, 12.4], [-89.5, -12.5]];
+    const M14_COMP_POS = [[-54.0, 12.2], [-54.0, -12.2], [-90.0, 12.5], [-83.0, -12.4]];
 
     // =========================================================================
     // 2. State
     // =========================================================================
     const state = {
       mode: "dual", // "dual" | "single"
-      pullD: 62.0,
+      pullD: 80.0,
       bladeBTopZ: -2.20, // worst-case wall contact default (-5.20 + 3.00)
       explode: 0.55,
-      singleExt: 54.0,
+      singleExt: 66.5,
       manualTheta: 12.5,
       animDir: 0, // -1 closing, +1 opening, 0 idle
       showLabels: true,
@@ -601,7 +598,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const rx = X_PIVOT + dxRoot * Math.cos(rad) - dzRoot * Math.sin(rad);
       const rz = dxRoot * Math.sin(rad) + dzRoot * Math.cos(rad);
       const xEnd = X_SPR_ANCH + 2.2;
-      const nSeg = 14, halfT = 0.55, halfY = LOCK_H / 2;
+      const nSeg = 14, halfT = 0.75, halfY = LOCK_H / 2;
       const pts = [];
       for (let i = 0; i <= nSeg; i++) {
         const t = i / nSeg;
@@ -757,11 +754,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     function computeDualKinematics(d, bladeBTopZ) {
-      // Blade extension: 0 at d=0, linear up to S_TRAVEL=54 at d=54, stays 54 for d>=54
+      // Blade extension: 0 at d=0, linear up to S_TRAVEL=66.5 at d=66.5, stays 66.5 for d>=66.5
       const ext = Math.min(d, S_TRAVEL);
-      // Blade B full-thickness flat surface (Y in [-2.6, +1.0]) max x_local = 140.21
-      // Reach inside Handle A = d - (X_REAR_CL + ext) - 140.21 = d + 82 - ext - 140.21
-      const xReach = d - (X_REAR_CL + ext) - 140.21;
+      // Blade B full-thickness flat surface (Y in [-2.6, +1.0]) max x_local = 169.5
+      // Reach inside Handle A = d - (X_REAR_CL + ext) - 169.5
+      const xReach = d - (X_REAR_CL + ext) - 169.5;
       // Smooth ramp over Unlock Cam from X_CAM_1 (-35.5) to X_CAM_0 (-42.5)
       const unlockedTheta = solveTargetThetaForBladeB(bladeBTopZ);
       let theta;
@@ -1057,15 +1054,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
       const isLight = document.documentElement.classList.contains("light");
       const labels = [
-        { p: [X_PIVOT, 0, 0], text: "Ø1.75 转轴 (X=-32)", color: "#eab308", dy: -32, dx: -36 },
-        { p: [-19.5, 0, tele.toothZ], text: gapToA >= 0.4 ? `锁齿净空 +${gapToA.toFixed(2)}mm ✓` : `锁齿咬合 ${(-gapToA).toFixed(2)}mm`, color: gapToA >= 0.4 ? "#10b981" : "#38bdf8", dy: -16, dx: 48 },
-        { p: [-40.5, 0, tele.camZ], text: "新版深凸轮 (-2.50mm)", color: "#f97316", dy: 38, dx: -34 },
+        { p: [X_PIVOT, 0, 0], text: "Ø1.75 转轴 (X=-30)", color: "#eab308", dy: -32, dx: -36 },
+        { p: [-17.5, 0, tele.toothZ], text: gapToA >= 0.4 ? `锁齿净空 +${gapToA.toFixed(2)}mm ✓` : `锁齿咬合 ${(-gapToA).toFixed(2)}mm`, color: gapToA >= 0.4 ? "#10b981" : "#38bdf8", dy: -16, dx: 48 },
+        { p: [-38.5, 0, tele.camZ], text: "新版深凸轮 (-2.50mm)", color: "#f97316", dy: 38, dx: -34 },
       ];
       if (state.mode === "single" && state.explode > 0.15) {
         labels.push(
           { p: [-4.6, 13.8, 5.5 + zExpOwn], text: "M2×5 护手沉孔 (Ø5.5)", color: "#94a3b8", dy: -26, dx: 20 },
           { p: [X_REAR_CL + extA + 8.0, 0, Z_BLADE_A + zExpBld], text: "刀柄锁孔", color: "#38bdf8", dy: -42, dx: 36 },
-          { p: [-50.0, 8.5, -5.0 + zExpComp], text: "副刀拉出卡扣槽", color: "#94a3b8", dy: 28, dx: -24 }
+          { p: [-68.5, 8.5, -5.0 + zExpComp], text: "副刀拉出卡扣槽", color: "#94a3b8", dy: 28, dx: -24 },
+          { p: [-89.5, -12.5, 4.8 + zExpOwn], text: "尾部两侧 M1.4 自攻", color: "#eab308", dy: -34, dx: -52 }
         );
       } else if (state.mode === "dual") {
         labels.push(
@@ -1219,12 +1217,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     document.getElementById("btnPlayClose").addEventListener("click", () => {
       setMode("dual");
-      if (state.pullD < 10) state.pullD = 125;
+      if (state.pullD < 10) state.pullD = 155;
       state.animDir = -1;
     });
     document.getElementById("btnPlayOpen").addEventListener("click", () => {
       setMode("dual");
-      if (state.pullD > 115) state.pullD = 0;
+      if (state.pullD > 145) state.pullD = 0;
       state.animDir = +1;
     });
     document.getElementById("btnStopAnim").addEventListener("click", () => { state.animDir = 0; });
@@ -1285,10 +1283,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       lastTs = ts;
       if (state.animDir !== 0 && state.mode === "dual") {
         // Slow down smoothly in the critical unlock zone d in [48, 76] so user sees every mm!
-        const speed = (state.pullD > 48 && state.pullD < 76) ? 16.0 : 38.0;
+        const speed = (state.pullD > 60 && state.pullD < 108) ? 20.0 : 45.0;
         state.pullD += state.animDir * speed * dt;
         if (state.pullD <= 0) { state.pullD = 0; state.animDir = 0; }
-        if (state.pullD >= 125) { state.pullD = 125; state.animDir = 0; }
+        if (state.pullD >= 155) { state.pullD = 155; state.animDir = 0; }
         rngPull.value = state.pullD;
         document.getElementById("valPull").textContent = `${state.pullD.toFixed(1)} mm`;
         dirty = true;

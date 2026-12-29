@@ -20,9 +20,9 @@ Z_SEPT_N = -1.7
 Z_OUTER_N = -6.8
 B_T = 3.0
 LOCK_H = 5.2
-X_PIVOT = -32.0
-X_REAR_CL = -82.0
-S_TRAVEL = 54.0
+X_PIVOT = -30.0
+X_REAR_CL = -92.5
+S_TRAVEL = 66.5
 Z_BLADE_A = 3.45
 
 def load_in_handle(name, mat):
@@ -35,7 +35,7 @@ T_sept = trimesh.transformations.translation_matrix([-L_H, 0, Z_SEPT_N])
 T_comp = trimesh.transformations.translation_matrix([-L_H, 0, Z_OUTER_N])
 T_blade0 = trimesh.transformations.translation_matrix([0, 0, -B_T / 2.0])
 T_rocker = np.array([
-    [1, 0, 0, -48.0 + X_PIVOT],
+    [1, 0, 0, -65.0 + X_PIVOT],
     [0, 0, 1, -LOCK_H / 2.0],
     [0, 1, 0, -5.0],
     [0, 0, 0, 1.0],
