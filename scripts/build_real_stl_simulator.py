@@ -53,7 +53,7 @@ def pack_real_stls():
     m_rocker_rigid = m_rocker_full.slice_plane(plane_origin=[-40.6, 0, 0], plane_normal=[1, 0, 0], cap=True)
     # Transform rigid rocker to pivot-local frame at theta = 0 deg reference
     T_to_theta0 = (
-        trimesh.transformations.rotation_matrix(np.radians(12.5), [0, 1, 0])
+        trimesh.transformations.rotation_matrix(np.radians(15.0), [0, 1, 0])
         @ trimesh.transformations.translation_matrix([-X_PIVOT, 0, 0])
     )
     m_rocker_rigid0 = tf(m_rocker_rigid, T_to_theta0)
@@ -132,9 +132,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="flex flex-wrap items-center gap-2">
           <h1 class="text-base sm:text-lg font-bold tracking-tight">双短太刀 · 真实打印 STL 3D 装配与防卡死仿真</h1>
           <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 font-medium">100% 真实 STL 网格 (__TOTAL_TRIS__ 三角面)</span>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30 font-medium">v3.0 151mm 超长刀身 · 两侧自攻固定 · 13.6mm 超薄壳</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30 font-medium">v3.1 盒盖全包围卡扣 · +15° 强力锁死 · 防堵热熔孔</span>
         </div>
-        <p class="text-xs text-[var(--muted-foreground)]">直接加载 <code>stl/*.stl</code> 实测打印几何（177mm 总长 / 151mm 外露 = 1.57× 柄长 · 尾部两侧自攻无遮挡 · 1.6mm 超薄外壳 · 防卡死跷跷板）</p>
+        <p class="text-xs text-[var(--muted-foreground)]">直接加载 <code>stl/*.stl</code> 实测打印几何（151mm 超长全宽刃 · 13.6mm 超薄盒盖卡扣壳 · 15° 垂直深锁 + 紧配转轴 · 防堆料热熔孔）</p>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
         <button id="modeDualBtn" class="seg-btn seg-active px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium">双刀联动（合刀/拔刀仿真）</button>
@@ -238,8 +238,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>
             <div class="flex items-center gap-3 text-xs">
               <span class="whitespace-nowrap font-medium text-[var(--muted-foreground)]">手动测试跷跷板</span>
-              <input id="rngManualTheta" type="range" min="-3.8" max="12.5" step="0.1" value="12.5" class="w-full" />
-              <span id="valManualTheta" class="font-mono tabular-nums w-16 text-right font-semibold">+12.5°</span>
+              <input id="rngManualTheta" type="range" min="-3.8" max="15.0" step="0.1" value="15.0" class="w-full" />
+              <span id="valManualTheta" class="font-mono tabular-nums w-16 text-right font-semibold">+15.0°</span>
             </div>
           </div>
         </div>
@@ -263,12 +263,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2 text-xs">
           <h2 class="text-sm font-bold flex items-center gap-1.5">
             <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-            v3.0 超长刀身架构（151 mm 外露 = 1.57× 柄长）
+            v3.1 四大实测痛点彻底修复
           </h2>
           <ul class="space-y-1.5 text-[var(--muted-foreground)] leading-relaxed">
-            <li><strong class="text-[var(--foreground)]">① 尾部改两侧 M1.4 自攻固定，释放全部中心行程：</strong>取消刀尾中心 M2 螺母，改由尾部两侧（刀柄微扩 Kashira 护尾）交错 4 颗 M1.4×6 自攻锁紧，刀槽直抵 <code class="text-[var(--foreground)]">-93.5mm</code>、副刀鞘直抵 <code class="text-[var(--foreground)]">-85.0mm</code>！</li>
-            <li><strong class="text-[var(--foreground)]">② 刀身暴增 +31 mm（长刀视觉拉满）：</strong>刀身总长 <strong class="text-emerald-500">177.0 mm</strong>（仍可直放 180×180 小热床！），展开外露长达 <strong class="text-emerald-500">151.0 mm</strong>（达 96 mm 刀柄的 1.57 倍），柄内保持 26 mm 全宽导轨单边 0.30 mm 零晃动！</li>
-            <li><strong class="text-[var(--foreground)]">③ 13.6 mm 超薄壳 + 36 mm 提前解锁余量：</strong>外壳 1.6 mm 全实心、中板 3.4 mm 不变；板簧加长至 48 mm（厚 1.5 mm 更耐疲劳），提前 <strong class="text-emerald-500">36+ mm</strong> 解锁零卡阻！</li>
+            <li><strong class="text-[var(--foreground)]">① 伸出稳固锁死（解决 v3.0 锁不住）：</strong>取消锁齿 45° 易滑脱斜面改为<strong>全垂直锁壁</strong>、自由倾角升至 <strong class="text-emerald-500">+15.0°</strong>（咬合深 2.8mm，即便 PLA 蠕变 -4° 仍咬合 1.8mm！）、板簧加厚至 <code class="text-[var(--foreground)]">1.75mm</code> (+59% 弹力)、转轴孔收紧至 <code class="text-[var(--foreground)]">Ø1.90 / U槽 1.95</code> 消除旷量，同时保持最严苛贴壁回收净空 +0.98mm！</li>
+            <li><strong class="text-[var(--foreground)]">② 全包围盒盖止口 + 8 点卡扣（零缝隙）：</strong>上下外壳新增 <code class="text-[var(--foreground)]">1.15mm</code> 全周盒盖围边把中隔板扣入盒内，自带 8 个零支撑 38° 卡扣“咔哒”自锁；同时外壳过孔扩至 <code class="text-[var(--foreground)]">Ø1.90 / Ø2.45</code> + 中板倒角，彻底消除自攻螺丝顶起缝隙！</li>
+            <li><strong class="text-[var(--foreground)]">③ 防溢料三段式 M2 热熔孔：</strong>入口 <code class="text-[var(--foreground)]">Ø3.25</code> 藏料阶 + <code class="text-[var(--foreground)]">Ø2.95→2.85</code> 锥孔减半挤料 + 底部 <code class="text-[var(--foreground)]">Ø2.50</code> 排料烟囱，熔料直排绝不反渗堵塞 M2 内螺纹！</li>
           </ul>
         </div>
       </div>
@@ -283,22 +283,22 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     "use strict";
 
     // =========================================================================
-    // 1. Constants (exact match to cad/params.scad v3.0)
+    // 1. Constants (exact match to cad/params.scad v3.1)
     // =========================================================================
     const X_PIVOT = -30.0;
     const X_REAR_CL = -92.5;
     const S_TRAVEL = 66.5;
     const Z_BLADE_A = 3.45;
     const LOCK_H = 5.2;
-    const LOCK_ANG = 12.5;
+    const LOCK_ANG = 15.0;
     const X_SPR_ANCH = -90.5;
     const X_CAM_0 = -40.5;
     const X_CAM_1 = -33.5;
 
-    const M2_OWN_POS  = [[-4.6, 13.8], [-4.6, -13.8]];
-    const M2_COMP_POS = [[-11.8, 12.4], [-11.8, -12.4]];
-    const M14_OWN_POS = [[-24.0, 12.2], [-24.0, -12.2], [-83.0, 12.4], [-89.5, -12.5]];
-    const M14_COMP_POS = [[-54.0, 12.2], [-54.0, -12.2], [-90.0, 12.5], [-83.0, -12.4]];
+    const M2_OWN_POS  = [[-4.6, 14.2], [-4.6, -14.2]];
+    const M2_COMP_POS = [[-11.8, 12.6], [-11.8, -12.6]];
+    const M14_OWN_POS = [[-24.0, 11.8], [-24.0, -11.8], [-83.0, 12.4], [-89.5, -12.4]];
+    const M14_COMP_POS = [[-54.0, 11.8], [-54.0, -11.8], [-90.0, 12.4], [-83.0, -12.4]];
 
     // =========================================================================
     // 2. State
@@ -309,7 +309,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       bladeBTopZ: -2.20, // worst-case wall contact default (-5.20 + 3.00)
       explode: 0.55,
       singleExt: 66.5,
-      manualTheta: 12.5,
+      manualTheta: 15.0,
       animDir: 0, // -1 closing, +1 opening, 0 idle
       showLabels: true,
       showEdges: true,
@@ -745,12 +745,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     function solveTargetThetaForBladeB(zTop) {
-      // Find minimum theta in [-5.5, 12.5] where Cam Z_min <= zTop
-      for (let th = -5.5; th <= 12.5; th += 0.05) {
+      // Find minimum theta in [-5.5, LOCK_ANG] where Cam Z_min <= zTop
+      for (let th = -5.5; th <= LOCK_ANG; th += 0.05) {
         const { camZ } = computeRockerTelemetry(th);
         if (camZ <= zTop) return th;
       }
-      return 12.5;
+      return LOCK_ANG;
     }
 
     function computeDualKinematics(d, bladeBTopZ) {

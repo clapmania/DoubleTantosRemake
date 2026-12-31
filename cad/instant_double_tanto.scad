@@ -19,39 +19,76 @@ PULL_DIST = 0;
 // ----------------------------------------------------------------------------
 module handle_2d_base() {
     union() {
-        // 1. Sleek slim Katana Tsuka body (H_W = 28.8 mm) with rounded rear pommel
+        // 1. Sleek slim Katana Tsuka body (H_W = 29.8 mm, rear Kashira flare ±15.9 mm)
         polygon([
-            [  0.0,  14.4],
-            [ -8.0,  14.4],
-            [-45.0,  14.2],
-            [-78.0,  14.2],
-            [-82.0,  15.3],
-            [-91.5,  15.3],
-            [-94.2,  14.2],
-            [-95.6,  11.8],
-            [-96.0,   8.0],
-            [-96.0,  -8.0],
-            [-95.6, -11.8],
-            [-94.2, -14.2],
-            [-91.5, -15.3],
-            [-82.0, -15.3],
-            [-78.0, -14.2],
-            [-45.0, -14.2],
-            [ -8.0, -14.4],
-            [  0.0, -14.4]
+            [  0.0,  14.9],
+            [ -8.0,  14.9],
+            [-45.0,  14.9],
+            [-78.0,  14.9],
+            [-82.0,  15.9],
+            [-91.5,  15.9],
+            [-94.2,  14.7],
+            [-95.6,  12.2],
+            [-96.0,   8.2],
+            [-96.0,  -8.2],
+            [-95.6, -12.2],
+            [-94.2, -14.7],
+            [-91.5, -15.9],
+            [-82.0, -15.9],
+            [-78.0, -14.9],
+            [-45.0, -14.9],
+            [ -8.0, -14.9],
+            [  0.0, -14.9]
         ]);
 
-        // 2. Twin Compact Front Guard Ears + Tapered Fuchi Collar housing Ø5.5 mm M2 pockets!
+        // 2. Twin Compact Front Guard Ears + Tapered Fuchi Collar housing Ø5.5 mm M2 pockets + clamshell skirt!
         for (sy = [-1, 1]) {
             hull() {
-                translate([ -4.6, sy * 13.8]) circle(r = 4.5);
-                translate([ -1.8, sy * 14.4]) circle(r = 1.8);
+                translate([ -4.6, sy * 14.2]) circle(r = 4.6);
+                translate([ -1.8, sy * 14.9]) circle(r = 1.8);
                 translate([ -1.5, sy * 10.5]) circle(r = 1.5);
-                translate([-11.8, sy * 12.4]) circle(r = 4.3);
-                translate([-16.5, sy * 12.2]) circle(r = 2.1);
+                translate([-11.8, sy * 12.6]) circle(r = 4.5);
+                translate([-17.0, sy * 12.6]) circle(r = 2.3);
             }
         }
     }
+}
+
+// Extended front helper so perimeter inset / box skirt stays open at front mating face X = 0
+module handle_2d_ext_front() {
+    union() {
+        handle_2d_base();
+        translate([0, -14.9]) square([4.0, 29.8]);
+    }
+}
+
+// Central septum 2D profile: inset by SEPT_INSET (1.35 mm) on sides/rear so shells wrap it like a sealed box!
+module septum_2d() {
+    intersection() {
+        offset(delta = -SEPT_INSET) handle_2d_ext_front();
+        translate([-L_H - 1, -25]) square([L_H + 1, 50]);
+    }
+}
+
+// Continuous 1.15 mm clamshell box-lid perimeter wall (open at front X = 0 blade mouth!)
+module box_skirt_2d() {
+    difference() {
+        handle_2d_base();
+        offset(delta = -BOX_WALL) handle_2d_ext_front();
+    }
+}
+
+// Zero-support 38-deg beveled snap-fit nib / V-groove prism along X
+module snap_prism_x(len_x, depth_y, half_z, sy) {
+    // Base sits at y=0, tip protrudes toward -sy * depth_y (inward when mounted on outer rail!)
+    rotate([0, 90, 0])
+        linear_extrude(height = len_x, center = true)
+            polygon([
+                [-half_z,  sy * 0.25],
+                [ half_z,  sy * 0.25],
+                [ half_z * 0.22, -sy * depth_y],
+                [-half_z * 0.22, -sy * depth_y]
+            ]);
 }
 
 module handle_2d(inset = 0) {
@@ -215,46 +252,45 @@ module part_blade_trainer() {
 // ----------------------------------------------------------------------------
 module rocker_rigid_2d() {
     dx_t0 = X_TOOTH_0 - X_PIVOT; // +9.5
-    dx_t1 = X_TOOTH_1 - X_PIVOT; // +14.4
+    dx_t1 = X_TOOTH_1 - X_PIVOT; // +15.0
     dx_c0 = X_CAM_0   - X_PIVOT; // -10.5
     dx_c1 = X_CAM_1   - X_PIVOT; // -3.5
 
     difference() {
         union() {
-            // Strengthened pivot hub (Ø3.34 mm clipped to ±1.62 mm Z -> fits 3.4 mm septum, 0.65 mm wall!)
+            // Strengthened pivot hub (Ø3.34 mm clipped to ±1.62 mm Z, ROCKER_BORE=1.90 mm -> 0.72 mm wall!)
             intersection() {
                 circle(d = 3.34);
                 square([4.0, 3.24], center = true);
             }
 
             // Front arm + Lock Tooth (+Z):
-            //   - At theta=0 deg (unlocked), tooth top is only +0.95 mm (0.75 mm below septum +1.70!)
-            //   - When Blade B pushes cam to -2.30 mm (worst-case outer wall!), rocker swings to -1.4 deg
-            //     -> tooth drops to +0.69 mm (+1.01 mm wide-open air gap below Blade A!)
-            //   - At theta=+12.5 deg (locked), tooth rises to +3.93 mm (2.23 mm deep lockup!)
-            //   - 45-deg top-front lead-in bevel prevents burr snagging while keeping lower lock face crisp vertical!
+            //   - FULL CRISP VERTICAL front lock wall up to +0.92 mm (tiny 0.13 mm corner break ONLY — NO 45° ramp!)
+            //   - At +15.0° (locked): vertical lock wall reaches Z=+4.77 mm (+2.82 mm bite into Blade A!)
+            //   - Even after -4.0° PLA creep (+11.0°): vertical wall reaches Z=+3.76 mm (+1.81 mm rock-solid bite!)
+            //   - When Blade B pushes cam to -2.20 mm (worst-case wall): swings to -1.75° -> tooth drops to +0.72 mm (+0.98 mm air gap!)
             polygon([
-                [0.0,         -1.30],
-                [dx_t0 - 1.5, -0.88],
-                [dx_t1,       -0.28],
-                [dx_t1,        0.42],
-                [dx_t1 - 0.55, 0.95],
-                [dx_t0 + 0.4,  0.95],
-                [dx_t0 - 0.2, -0.15],
-                [0.0,          0.70]
+                [0.0,         -1.35],
+                [dx_t0 - 1.5, -1.00],
+                [dx_t1,       -0.25],
+                [dx_t1,        0.92],
+                [dx_t1 - 0.13, 1.05],
+                [dx_t0 + 0.30, 1.05],
+                [dx_t0 - 0.10,-0.45],
+                [3.5,         -0.25],
+                [0.0,          0.65]
             ]);
 
             // Rear arm + Deepened Unlock Cam (-Z into Companion Channel):
-            //   - Peaked nose at u in [-9.5, -8.2], Z = -2.50 mm (at theta=0 deg)
-            //   - Smooth 26-deg front entry ramp from u = -3.5 (X = -35.5) -> zero snag on Blade B entry!
-            //   - At theta=+12.5 deg (locked), cam nose reaches -4.50 mm (0.90 mm clear of -5.40 mm shell wall!)
+            //   - Peaked nose at u in [-9.0, -7.8], Z = -2.45 mm (at theta=0 deg)
+            //   - At +15.0° (locked): cam nose reaches Z = -4.70 mm (+0.50 mm clear of -5.20 mm outer wall!)
             polygon([
                 [0.0,          0.72],
                 [dx_c0,        0.48],
-                [dx_c0,       -1.35],
-                [dx_c0 + 1.0, -2.50],
-                [dx_c0 + 2.3, -2.50],
-                [dx_c1,       -0.98],
+                [dx_c0,       -1.25],
+                [dx_c0 + 1.5, -2.45],
+                [dx_c0 + 2.7, -2.45],
+                [dx_c1,       -0.95],
                 [0.0,         -1.15]
             ]);
         }
@@ -304,40 +340,65 @@ module part_rocker_lock_in_handle() {
 }
 
 // ----------------------------------------------------------------------------
-// PART 3: Central Septum Plate (Z in [-1.7, +1.7], flat print on bed)
+// PART 3: Central Septum Plate (Z in [-1.7, +1.7], nested inside Clamshell Box!)
 // ----------------------------------------------------------------------------
 module part_handle_septum() {
     difference() {
-        handle_slab(Z_SEPT_N, Z_SEPT_P);
+        // Inset by SEPT_INSET (1.35 mm) on sides & rear so both shells wrap it like a sealed box!
+        translate([0, 0, Z_SEPT_N])
+            linear_extrude(height = T_SEPT)
+                septum_2d();
 
-        // 1. Rocker Lock through-window (x from -93.8 to -14.0, y in [-2.95, +2.95])
+        // 1. Rocker Lock through-window (x from -93.8 to -13.6, y in [-2.95, +2.95])
         translate([-93.8, -(LOCK_H/2 + 0.35), Z_SEPT_N - 0.5])
-            cube([79.8, LOCK_H + 0.70, T_SEPT + 1.0]);
+            cube([80.2, LOCK_H + 0.70, T_SEPT + 1.0]);
 
-        // 2. Filament Pivot Pin U-Trench at x = X_PIVOT (-32.0)
-        translate([X_PIVOT - PIN_BORE/2, -PIN_LEN/2 - 0.3, -1.05])
-            cube([PIN_BORE, PIN_LEN + 0.6, Z_SEPT_P + 1.05 + 0.5]);
+        // 2. Tightened Filament Pivot Pin U-Trench at x = X_PIVOT (-30.0)
+        //    Floor raised to Z = -0.95 (paired with Own boss at +0.85 -> 1.80 mm snug capture on Ø1.75 pin!)
+        translate([X_PIVOT - PIN_BORE/2, -PIN_LEN/2 - 0.25, -0.95])
+            cube([PIN_BORE, PIN_LEN + 0.5, Z_SEPT_P + 0.95 + 0.5]);
 
-        // 3. Staggered M2x2x3 Heat-Set Insert Bores (Ø2.75 mm + 0.35 mm entry chamfer)
-        //    3a. 3x Own-side (+Z): 2x Front Guard Ears + 1x Rear Pommel Center (EXACT photo layout!)
+        // 3. 8x Zero-Support 38-deg Snap-Fit Box V-Grooves along outer septum sides (Y = ±13.55)
+        for (sx = [-38.0, -68.0], sy = [-1, 1], sz = [-0.75, 0.75]) {
+            translate([sx, sy * (H_W/2 - SEPT_INSET), sz])
+                snap_prism_x(6.8, 0.38, 0.45, sy);
+        }
+
+        // 4. Anti-Clog 3-Stage M2x2x3 Heat-Set Insert Bores:
+        //    - Entry 0.50 mm: Ø3.25 mm self-centering & top flash-trap counterbore
+        //    - Mid 1.80 mm:   Ø2.95 -> Ø2.85 mm tapered knurl grip (cuts molten wave by ~50%!)
+        //    - Exit 1.10 mm:  Ø2.50 mm open escape chimney -> excess plastic vents out, NEVER clogs M2 threads!
+        //    4a. 2x Own-side (+Z insertion face)
         for (p = M2_OWN_POS) {
             translate([p[0], p[1], Z_SEPT_N - 0.5])
-                cylinder(d = M2_INSERT_D, h = T_SEPT + 1.0);
-            translate([p[0], p[1], Z_SEPT_P - 0.40])
-                cylinder(d1 = M2_INSERT_D, d2 = M2_INSERT_D + 0.80, h = 0.45);
+                cylinder(d = M2_INS_CHIM_D, h = T_SEPT + 1.0);
+            translate([p[0], p[1], Z_SEPT_P - 2.30])
+                cylinder(d1 = M2_INS_BOT_D, d2 = M2_INS_TOP_D, h = 1.82);
+            translate([p[0], p[1], Z_SEPT_P - 0.50])
+                cylinder(d = M2_INS_LEAD_D, h = 0.60);
         }
-        //    3b. 3x Comp-side (-Z): staggered front shoulders + rear-mid pommel center
+        //    4b. 2x Comp-side (-Z insertion face)
         for (p = M2_COMP_POS) {
             translate([p[0], p[1], Z_SEPT_N - 0.5])
-                cylinder(d = M2_INSERT_D, h = T_SEPT + 1.0);
-            translate([p[0], p[1], Z_SEPT_N - 0.05])
-                cylinder(d1 = M2_INSERT_D + 0.80, d2 = M2_INSERT_D, h = 0.45);
+                cylinder(d = M2_INS_CHIM_D, h = T_SEPT + 1.0);
+            translate([p[0], p[1], Z_SEPT_N + 0.48])
+                cylinder(d1 = M2_INS_TOP_D, d2 = M2_INS_BOT_D, h = 1.82);
+            translate([p[0], p[1], Z_SEPT_N - 0.10])
+                cylinder(d = M2_INS_LEAD_D, h = 0.60);
         }
 
-        // 4. 4x M1.4x6 Self-Tapping Pilot Holes (Ø1.20 mm through-holes)
-        for (p = concat(M14_OWN_POS, M14_COMP_POS)) {
+        // 5. 8x M1.4x6 Self-Tapping Pilot Holes + 0.45 mm Anti-Jacking Burr-Relief Entry Chamfers!
+        for (p = M14_OWN_POS) {
             translate([p[0], p[1], Z_SEPT_N - 0.5])
                 cylinder(d = M14_PILOT_D, h = T_SEPT + 1.0);
+            translate([p[0], p[1], Z_SEPT_P - 0.45])
+                cylinder(d1 = M14_PILOT_D, d2 = M14_PILOT_D + 0.90, h = 0.50);
+        }
+        for (p = M14_COMP_POS) {
+            translate([p[0], p[1], Z_SEPT_N - 0.5])
+                cylinder(d = M14_PILOT_D, h = T_SEPT + 1.0);
+            translate([p[0], p[1], Z_SEPT_N - 0.05])
+                cylinder(d1 = M14_PILOT_D + 0.90, d2 = M14_PILOT_D, h = 0.50);
         }
     }
 }
@@ -355,6 +416,17 @@ module part_handle_shell_own() {
                 // Smooth rounded-oval Katana Tsuka shell with twin front guard ears
                 handle_slab(Z_SEPT_P, Z_OUTER_P, bevel_top = CHAMFER_H);
 
+                // Clamshell Box-Lid Perimeter Skirt wrapping septum down to Z = +0.06 (ZERO supports!)
+                translate([0, 0, 0.06])
+                    linear_extrude(height = Z_SEPT_P - 0.06 + 0.05)
+                        box_skirt_2d();
+
+                // 4x Beveled Snap-Fit Box Latch Nibs inside skirt at X = -38, -68 (snaps into septum V-grooves!)
+                for (sx = [-38.0, -68.0], sy = [-1, 1]) {
+                    translate([sx, sy * (H_W/2 - BOX_WALL), 0.75])
+                        snap_prism_x(5.8, 0.42, 0.32, sy);
+                }
+
                 // 2x Front Alignment Lugs (z in [+5.1, +6.8] -> flat on bed, clear of guard ear screws!)
                 for (sy = [-1, 1]) {
                     translate([0, sy * ALIGN_Y, Z_OUTER_P - 1.7])
@@ -367,12 +439,12 @@ module part_handle_shell_own() {
                             ]);
                 }
 
-                // 2x Pin-Clamping Bosses into septum U-trench ends (y in [10.1, 11.2] & [-11.2, -10.1])
+                // 2x Tightened Pin-Clamping Bosses down to Z=+0.85 (captures Ø1.75 pin in [-0.95,+0.85]=1.80 mm!)
                 for (sy = [-1, 1]) {
-                    translate([X_PIVOT - (PIN_BORE - 0.3)/2,
-                               sy > 0 ? 10.1 : -11.2,
-                               0.70])
-                        cube([PIN_BORE - 0.3, 1.1, Z_SEPT_P - 0.70 + 0.2]);
+                    translate([X_PIVOT - (PIN_BORE - 0.25)/2,
+                               sy > 0 ? 9.8 : -11.2,
+                               0.85])
+                        cube([PIN_BORE - 0.25, 1.4, Z_SEPT_P - 0.85 + 0.2]);
                 }
             }
 
@@ -442,7 +514,18 @@ module part_handle_shell_comp() {
                 // Smooth rounded-oval Katana Tsuka shell with twin front guard ears
                 handle_slab(Z_OUTER_N, Z_SEPT_N, bevel_bot = CHAMFER_H);
 
-                // Rocker Spring Anchor Boss rising from z = -1.7 up to z = +0.4 at x = -76.0
+                // Clamshell Box-Lid Perimeter Skirt wrapping septum up to Z = -0.06 (ZERO supports!)
+                translate([0, 0, Z_SEPT_N - 0.05])
+                    linear_extrude(height = -Z_SEPT_N - 0.06 + 0.05)
+                        box_skirt_2d();
+
+                // 4x Beveled Snap-Fit Box Latch Nibs inside skirt at X = -38, -68 (snaps into septum V-grooves!)
+                for (sx = [-38.0, -68.0], sy = [-1, 1]) {
+                    translate([sx, sy * (H_W/2 - BOX_WALL), -0.75])
+                        snap_prism_x(5.8, 0.42, 0.32, sy);
+                }
+
+                // Rocker Spring Anchor Boss rising from z = -1.7 up to z = +0.4 at x = X_SPR_ANCH
                 translate([X_SPR_ANCH - 1.2, -(LOCK_H/2 - 0.4), Z_SEPT_N - 0.2])
                     cube([2.4, LOCK_H - 0.8, 2.3]);
             }
@@ -542,13 +625,13 @@ module print_rocker_lock() {
             rocker_full_2d_xz();
 }
 
-// Complete single-knife print plate (177 x 148 mm — STILL fits 180x180 mini bed! Print 2 plates!)
+// Complete single-knife print plate (177 x 154 mm — STILL fits 180x180 mini bed! Print 2 plates!)
 module print_plate_1x() {
     translate([1,   12, 0]) print_blade_trainer();
-    translate([1,   46, 0]) print_handle_shell_own();
-    translate([1,   88, 0]) print_handle_septum();
-    translate([1,  130, 0]) print_handle_shell_comp();
-    translate([126, 44, 0]) rotate([0, 0, 90]) print_rocker_lock();
+    translate([1,   47, 0]) print_handle_shell_own();
+    translate([1,   91, 0]) print_handle_septum();
+    translate([1,  135, 0]) print_handle_shell_comp();
+    translate([126, 46, 0]) rotate([0, 0, 90]) print_rocker_lock();
 }
 
 // ----------------------------------------------------------------------------

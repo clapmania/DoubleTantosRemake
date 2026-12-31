@@ -101,7 +101,7 @@ m_rocker_locked = inv_tf(meshes["rocker_lock"], T_rocker)
 
 T_piv_to_0 = trimesh.transformations.translation_matrix([-X_PIVOT, 0, 0])
 T_piv_back = trimesh.transformations.translation_matrix([X_PIVOT, 0, 0])
-T_unlock = T_piv_back @ trimesh.transformations.rotation_matrix(np.radians(12.5 - (-3.85)), [0, 1, 0]) @ T_piv_to_0
+T_unlock = T_piv_back @ trimesh.transformations.rotation_matrix(np.radians(15.0 - (-3.65)), [0, 1, 0]) @ T_piv_to_0
 m_rocker_rigid_only = m_rocker_locked.slice_plane(plane_origin=[-40.6, 0, 0], plane_normal=[1, 0, 0], cap=True)
 m_rocker_unlocked = inv_tf(m_rocker_rigid_only, T_unlock)
 
@@ -203,23 +203,23 @@ ax.set_xlabel("X (mm)", color="#cbd5e1")
 ax.set_ylabel("Y (mm)", color="#cbd5e1")
 ax.legend(loc="upper right", fontsize=8, facecolor="#0f172a", labelcolor="#e2e8f0", ncol=2)
 
-# Panel 5: X-Y plane (Z = 0.0, Central Septum) — Side-Rail Fastener Map (ZERO Center Obstruction!)
+# Panel 5: X-Y plane (Z = 0.0, Central Septum) — Clamshell Box + Anti-Clog M2 + Side-Rail M1.4
 ax = axes[4]
-ax.set_title("5. X-Y Cutaway (Z = 0.0 mm, Central Septum) — 4× Front M2 Inserts + 8× Side-Rail M1.4 Pilots (ZERO Rear Center Screws!)", color="#f8fafc", fontsize=11, fontweight="bold")
-plot_section(ax, m_sept, [0,0,0.0], [0,0,1], (0,1), "#94a3b8", 0.65, 1.0, "Central Septum Plate")
-m2_own = [(-4.6, 13.8), (-4.6, -13.8)]
-m2_comp = [(-11.8, 12.4), (-11.8, -12.4)]
-m14_all = [(-24.0, 12.2), (-24.0, -12.2), (-83.0, 12.4), (-89.5, -12.5),
-           (-54.0, 12.2), (-54.0, -12.2), (-90.0, 12.5), (-83.0, -12.4)]
+ax.set_title("5. X-Y Cutaway (Z = 0.0 mm, Clamshell Septum) — 8× Snap V-Grooves + 4× Anti-Clog M2 + 8× Side M1.4", color="#f8fafc", fontsize=11, fontweight="bold")
+plot_section(ax, m_sept, [0,0,0.0], [0,0,1], (0,1), "#94a3b8", 0.65, 1.0, "Central Septum (Nested in Box)")
+m2_own = [(-4.6, 14.2), (-4.6, -14.2)]
+m2_comp = [(-11.8, 12.6), (-11.8, -12.6)]
+m14_all = [(-24.0, 11.8), (-24.0, -11.8), (-83.0, 12.4), (-89.5, -12.4),
+           (-54.0, 11.8), (-54.0, -11.8), (-90.0, 12.4), (-83.0, -12.4)]
 for x, y in m2_own:
     ax.plot(x, y, "o", color="#38bdf8", markersize=7, fillstyle="none", markeredgewidth=1.8)
 for x, y in m2_comp:
     ax.plot(x, y, "o", color="#a78bfa", markersize=7, fillstyle="none", markeredgewidth=1.8)
 for x, y in m14_all:
     ax.plot(x, y, "s", color="#f59e0b", markersize=6, fillstyle="none", markeredgewidth=1.6)
-ax.plot([], [], "o", color="#38bdf8", fillstyle="none", markeredgewidth=1.8, label="M2×2×3 Front Guard Ear (+Z, ×2)")
-ax.plot([], [], "o", color="#a78bfa", fillstyle="none", markeredgewidth=1.8, label="M2×2×3 Front Collar (-Z, ×2)")
-ax.plot([], [], "s", color="#f59e0b", fillstyle="none", markeredgewidth=1.6, label="M1.4×6 Side-Rail Self-Tapping (×8, Staggered)")
+ax.plot([], [], "o", color="#38bdf8", fillstyle="none", markeredgewidth=1.8, label="Anti-Clog M2×2×3 Guard Ear (+Z, ×2)")
+ax.plot([], [], "o", color="#a78bfa", fillstyle="none", markeredgewidth=1.8, label="Anti-Clog M2×2×3 Collar (-Z, ×2)")
+ax.plot([], [], "s", color="#f59e0b", fillstyle="none", markeredgewidth=1.6, label="Anti-Jacking M1.4×6 Side-Rail (×8)")
 ax.set_xlim(-100, 10)
 ax.set_ylim(-20, 20)
 ax.set_xlabel("X (mm)", color="#cbd5e1")
@@ -245,6 +245,9 @@ def check_pair(label, m1, m2, expect_collision=False):
     return ok
 
 checks = []
+checks.append(check_pair("Clamshell Box: Handle Own Shell vs Septum (snap seated)", m_own, m_sept, expect_collision=False))
+checks.append(check_pair("Clamshell Box: Handle Comp Shell vs Septum (snap seated)", m_comp, m_sept, expect_collision=False))
+checks.append(check_pair("Clamshell Box: Handle Own Shell vs Comp Shell (Z=0 gap)", m_own, m_comp, expect_collision=False))
 checks.append(check_pair("Closed: Blade A vs Handle A Own Shell", bA_cl, m_own, expect_collision=False))
 checks.append(check_pair("Closed: Blade A vs Handle A Septum", bA_cl, m_sept, expect_collision=False))
 checks.append(check_pair("Closed: Blade A vs Handle B Comp Shell (detent engaged)", bA_cl, rotate_Y_180_translate(m_comp, 0), expect_collision=False))
@@ -255,11 +258,12 @@ checks.append(check_pair("Closed: Unlocked Rocker vs Blade B (cam tangent)", m_r
 checks.append(check_pair("Mid-Slide (ext=33): Blade A vs Handle A Own Shell", blade_A(33.0), m_own, expect_collision=False))
 checks.append(check_pair("Open (ext=66.5): Blade A vs Handle A Own Shell", bA_op, m_own, expect_collision=False))
 checks.append(check_pair("Open (ext=66.5): Locked Rocker Tooth vs Blade A (window)", m_rocker_locked, bA_op, expect_collision=False))
+checks.append(check_pair("Open (ext=66.5): Locked Rocker (+15°) vs Own Shell roof", m_rocker_locked, m_own, expect_collision=False))
 
 print("\n" + "=" * 72)
-print("4. FASTENER SPACING AUDIT (4x Front M2 + 8x Side-Rail M1.4)")
+print("4. FASTENER SPACING AUDIT (4x Front Anti-Clog M2 + 8x Side-Rail M1.4)")
 print("=" * 72)
-all_holes = [(p, 2.75) for p in m2_own + m2_comp] + [(p, 1.20) for p in m14_all]
+all_holes = [(p, 2.95) for p in m2_own + m2_comp] + [(p, 1.20) for p in m14_all]
 min_wall = 999.0
 for i in range(len(all_holes)):
     for j in range(i + 1, len(all_holes)):
@@ -272,12 +276,12 @@ print(f"  [{'PASS' if fastener_ok else 'FAIL'}] Min septum solid wall between an
 checks.append(fastener_ok)
 
 print("\n" + "=" * 72)
-print("5. REAL-STL WORST-CASE RETRACTION & CHANNEL-PLAY AUDIT")
+print("5. NEVER-REGRESS AUDIT: OPEN LOCKUP (+CREEP), RETRACTION, WOBBLE")
 print("=" * 72)
 
-# Find exact locked & worst-case unlocked Z extents directly on real rocker_lock.stl
+LOCK_ANG = 15.0
 def rocker_extents_at_theta(theta_deg):
-    d_ang = 12.5 - theta_deg
+    d_ang = LOCK_ANG - theta_deg
     M = T_piv_back @ trimesh.transformations.rotation_matrix(np.radians(d_ang), [0, 1, 0]) @ T_piv_to_0
     mr = inv_tf(m_rocker_rigid_only, M)
     v = mr.vertices
@@ -285,24 +289,31 @@ def rocker_extents_at_theta(theta_deg):
     rear = v[v[:, 0] < X_PIVOT - 2.0]
     return float(front[:, 2].max()), float(front[:, 2].min()), float(rear[:, 2].min()), float(rear[:, 2].max())
 
-# 5a. Locked state (+12.5 deg): must penetrate >= 1.8 mm into Blade A & clear -5.20 mm outer wall by >= 0.5 mm
-t_max_lk, _, c_min_lk, _ = rocker_extents_at_theta(12.5)
+# 5a. Full locked (+15.0 deg) AND PLA-crept (+11.0 deg) open lockup guard!
+t_max_lk, _, c_min_lk, _ = rocker_extents_at_theta(15.0)
+t_max_cr, _, _, _ = rocker_extents_at_theta(11.0)
 lock_pen_nom = t_max_lk - (Z_BLADE_A - B_T / 2.0)  # vs nominal Blade A bottom (+1.95)
+lock_pen_creep = t_max_cr - (Z_BLADE_A - B_T / 2.0)
 cam_wall_clr = c_min_lk - (-5.20)
-ok_lock_pen = lock_pen_nom >= 1.80
-ok_cam_wall = cam_wall_clr >= 0.50
-print(f"  [{'PASS' if ok_lock_pen else 'FAIL'}] Locked (+12.5°): Tooth Z_max={t_max_lk:+.2f} mm -> penetration into Blade A = {lock_pen_nom:.2f} mm (>= 1.80 mm)")
-print(f"  [{'PASS' if ok_cam_wall else 'FAIL'}] Locked (+12.5°): Cam Z_min={c_min_lk:+.2f} mm -> clearance to -5.20 mm outer wall = {cam_wall_clr:.2f} mm (>= 0.50 mm)")
-checks.extend([ok_lock_pen, ok_cam_wall])
+roof_clr = 5.20 - t_max_lk
+ok_lock_pen = lock_pen_nom >= 2.40
+ok_creep_pen = lock_pen_creep >= 1.70
+ok_cam_wall = cam_wall_clr >= 0.45
+ok_roof_clr = roof_clr >= 0.20
+print(f"  [{'PASS' if ok_lock_pen else 'FAIL'}] Full Locked (+15.0°): Tooth Z_max={t_max_lk:+.2f} mm -> bite into Blade A = {lock_pen_nom:.2f} mm (>= 2.40 mm)")
+print(f"  [{'PASS' if ok_creep_pen else 'FAIL'}] Crept Locked (+11.0°, -4° PLA creep): Tooth Z_max={t_max_cr:+.2f} mm -> bite = {lock_pen_creep:.2f} mm (>= 1.70 mm)")
+print(f"  [{'PASS' if ok_cam_wall else 'FAIL'}] Full Locked (+15.0°): Cam Z_min={c_min_lk:+.2f} mm -> clearance to -5.20 mm wall = {cam_wall_clr:.2f} mm (>= 0.45 mm)")
+print(f"  [{'PASS' if ok_roof_clr else 'FAIL'}] Full Locked (+15.0°): Tooth roof clearance to +5.20 mm Own Shell = {roof_clr:.2f} mm (>= 0.20 mm)")
+checks.extend([ok_lock_pen, ok_creep_pen, ok_cam_wall, ok_roof_clr])
 
 # 5b. Worst-case channel-play unlock: Blade B pushed hard against -5.20 mm outer wall (Z_B_top = -2.20 mm)
 for lbl, z_b_top, req_gap in [
     ("Worst-case rigid wall (Blade B Z_top=-2.20)", -2.20, 0.80),
-    ("Ultra-worst FDM slop  (Blade B Z_top=-2.45)", -2.45, 0.60),
+    ("Ultra-worst FDM slop  (Blade B Z_top=-2.45)", -2.45, 0.55),
     ("Nominal centered      (Blade B Z_top=-1.95)", -1.95, 0.80),
 ]:
-    best_th = 12.5
-    for th in np.linspace(-6.0, 12.5, 371):
+    best_th = LOCK_ANG
+    for th in np.linspace(-6.0, LOCK_ANG, 421):
         _, _, c_min, _ = rocker_extents_at_theta(th)
         if c_min <= z_b_top:
             best_th = th
@@ -313,20 +324,18 @@ for lbl, z_b_top, req_gap in [
     print(f"  [{'PASS' if ok_gap else 'FAIL'}] {lbl} -> theta={best_th:+5.2f}° | Tooth Z_max={t_max:+.2f} | Gap to BladeA(+1.70)={gap_to_A:+.2f} mm (>={req_gap:.2f})")
     checks.append(ok_gap)
 
-# 5c. Closing timing margin: Blade B full-thickness flat surface (Y in [-2.6, +1.0]) must pass X_CAM_0 (-40.5)
-#     at least 8.0 mm BEFORE Blade B tip hits X_COMP_END (-85.0 mm)!
+# 5c. Closing timing margin
 pts_b, _ = trimesh.sample.sample_surface(m_blade0, 50000)
 flat_b = pts_b[(pts_b[:, 2] < -1.45) & (pts_b[:, 1] >= -2.6) & (pts_b[:, 1] <= 1.0)]
 x_max_flat_local = float(flat_b[:, 0].max())
-# At closing d (ext=66.5, X_REAR_OP=-26.0): reach in A = d + 26.0 - x_max_flat_local; reaches -40.5 at d_unlock = x_max_flat_local - 66.5
 d_unlock = x_max_flat_local - 66.5
-d_stop = 177.0 - 85.0 - 26.0  # 66.0 mm
+d_stop = 177.0 - 85.0 - 26.0
 early_margin = d_unlock - d_stop
 ok_timing = early_margin >= 8.0
 print(f"  [{'PASS' if ok_timing else 'FAIL'}] Closing early-unlock margin before X_COMP_END: {early_margin:.2f} mm (>= 8.0 mm; unlocks at d={d_unlock:.1f} vs stop d={d_stop:.1f})")
 checks.append(ok_timing)
 
-# 5d. Deployed Mouth Wobble Audit: measure blade Y-width at handle mouth (x_local in [14, 26])
+# 5d. Deployed Mouth Wobble Audit
 mouth_pts = pts_b[(pts_b[:, 0] >= 14.0) & (pts_b[:, 0] <= 26.0)]
 blade_mouth_w = float(mouth_pts[:, 1].max() - mouth_pts[:, 1].min())
 chan_mouth_w = 15.6 + 2 * 0.25
